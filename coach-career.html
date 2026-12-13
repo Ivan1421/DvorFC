@@ -754,6 +754,23 @@ const ALL_PLAYERS = [
 ];
 
 const PLAYER_MAP = {};
+function playerPhoto(p, fallback){
+  const url = p && window.playerPhotos && window.playerPhotos[p.id];
+  if(url) return `<img src="${url}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%" onerror="this.replaceWith(document.createTextNode('${fallback||p.icon||'⚽'}'))">`;
+  return fallback || (p && p.icon) || '⚽';
+}
+function playstylePhoto(key, fallback){
+  const url = window.playstylePhotos && window.playstylePhotos[key];
+  if(url) return `<img src="${url}" alt="" style="width:100%;height:100%;object-fit:contain" onerror="this.replaceWith(document.createTextNode('${fallback||psIcon(key)}'))">`;
+  return fallback || psIcon(key);
+}
+function clubPhoto(clubId, fallback){
+  const map = {stars:'club', '78':'club78'};   // ← сопоставь id клуба с ключом в clubPhotos
+  const key = map[clubId];
+  const url = key && window.clubPhotos && window.clubPhotos[key];
+  if(url) return `<img src="${url}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%">`;
+  return fallback || '🏟️';
+}
 ALL_PLAYERS.forEach(p => {
   const ps = PLAYSTYLES_MAP[p.id] || {playstyles:[],playstyleColors:{}};
   p.playstyles = ps.playstyles; p.playstyleColors = ps.playstyleColors;
