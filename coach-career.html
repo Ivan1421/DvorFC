@@ -97,6 +97,19 @@ body{background:radial-gradient(1200px 800px at 50% -10%,rgba(0,229,255,.08),tra
 .pcard .ovr{position:absolute;top:12px;left:10px;display:flex;flex-direction:column;gap:2px;z-index:3}
 .pcard .ovr-num{font-size:1.3rem;font-weight:900;color:var(--cyan);line-height:1}
 .pcard .ovr-pos{font-size:.56rem;font-weight:900;color:var(--muted);text-transform:uppercase}
+.pcard .photo img,
+.slot .sp img,
+.bench-slot .bp img,
+.opp-photo img,
+.ht-card-photo img,
+.rp-photo img,
+.detail-photo img,
+.vs-logo img,
+.score-logo img{
+  position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%;
+}
+.ps-img{width:100%;height:100%;object-fit:contain;display:block}
+.log-ico img.log{width:24px;height:24px;object-fit:contain}
 .pcard .photo{width:68px;height:68px;border-radius:50%;border:2px solid var(--cyan);margin:20px auto 10px;background:var(--bg-2);display:grid;place-items:center;font-size:1.8rem;overflow:hidden;position:relative;color:var(--muted)}
 .pcard .name{font-weight:900;font-size:.82rem;line-height:1.15;margin-bottom:3px;min-height:2.2em;display:flex;align-items:center;justify-content:center;text-align:center}
 .pcard .team{font-size:.62rem;color:var(--muted);font-weight:800;text-transform:uppercase;margin-bottom:6px}
@@ -754,28 +767,45 @@ const ALL_PLAYERS = [
 ];
 
 const PLAYER_MAP = {};
-function playerPhoto(p, fallback){
-  const url = p && window.playerPhotos && window.playerPhotos[p.id];
-  if(url) return `<img src="${url}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%" onerror="this.replaceWith(document.createTextNode('${fallback||p.icon||'⚽'}'))">`;
-  return fallback || (p && p.icon) || '⚽';
-}
-function playstylePhoto(key, fallback){
-  const url = window.playstylePhotos && window.playstylePhotos[key];
-  if(url) return `<img src="${url}" alt="" style="width:100%;height:100%;object-fit:contain" onerror="this.replaceWith(document.createTextNode('${fallback||psIcon(key)}'))">`;
-  return fallback || psIcon(key);
-}
-function clubPhoto(clubId, fallback){
-  const map = {stars:'club', '78':'club78'};   // ← сопоставь id клуба с ключом в clubPhotos
-  const key = map[clubId];
-  const url = key && window.clubPhotos && window.clubPhotos[key];
-  if(url) return `<img src="${url}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%">`;
-  return fallback || '🏟️';
-}
 ALL_PLAYERS.forEach(p => {
   const ps = PLAYSTYLES_MAP[p.id] || {playstyles:[],playstyleColors:{}};
   p.playstyles = ps.playstyles; p.playstyleColors = ps.playstyleColors;
   PLAYER_MAP[p.id] = p;
 });
+
+/* ===== ФОТО: игроки, плейстайлы, логотипы клубов ===== */
+const LOGOS = {
+  "ПСЖ":"./Photos%20(2)/IMG_0833.jpeg", "Арсенал":"./Photos%20(2)/IMG_0853.jpeg",
+  "Южный":"./Photos%20(2)/IMG_0800.jpeg","78 школа":"./Photos%20(2)/IMG_0797.jpeg",
+  "МЕРА":"./Photos%20(2)/IMG_0807.jpeg", "Звёзды":"./Photos%20(2)/IMG_0919.jpeg"
+};
+const PHOTO_ALIAS = {matveyB:'matvey', EgorNast:'egor'};
+const PP  = () => window.playerPhotos || {};
+const PSP = () => window.playstylePhotos || {};
+
+function baseId(id){ return String(id).split('__c')[0]; }
+
+function photoOf(id){
+  const m = PP(); const b = baseId(id);
+  if (m[id]) return m[id];
+  if (m[b]) return m[b];
+  if (PHOTO_ALIAS[b] && m[PHOTO_ALIAS[b]]) return m[PHOTO_ALIAS[b]];
+  return null;
+}
+function photoImg(id){
+  const s = photoOf(id);
+  return s ? `<img src="${s}" alt="" onerror="this.style.display='none'">` : '';
+}
+function psImg(key, cls){
+  const s = PSP()[key];
+  return s ? `<img class="ps-img ${cls||''}" src="${s}" alt="" onerror="this.style.display='none'">` : '';
+}
+function logoOf(team){
+  const c = window.clubPhotos || {};
+  if (team === 'МЕРА' && c.club)     return c.club;
+  if (team === '78 школа' && c.club78) return c.club78;
+  return LOGOS[team] || '';
+}
 const POS_RU = {GK:'ВРТ', DF:'ЗАЩ', MF:'ПЗЩ', FW:'НАП', SUB:'ЗАП'};
 function posRu(pos){ return POS_RU[pos] || pos; }
 function shortName(p){ return p.name.split(' ')[0]; }
@@ -983,12 +1013,12 @@ function showStageModal(stage, calMatch){
   $('stage-vs').innerHTML = `
     <div class="vs-team"><div class="vs-logo">🏠</div><div class="vs-name">${escapeHtml(currentClub().name)}</div><div class="vs-avg">⭐ ${myAvg}</div></div>
     <div class="vs-mid">VS</div>
-    <div class="vs-team"><div class="vs-logo">⚽</div><div class="vs-name">${escapeHtml(stage.name)}</div><div class="vs-avg">⭐ ${oppAvg}</div></div>`;
+    <div class="vs-team"><div class="vs-logo">${logoOf(opp?.team) ? `<img src="${logoOf(opp.team)}" onerror="this.parentElement.textContent='⚽'">` : '⚽'}</div><div class="vs-name">${escapeHtml(stage.name)}</div><div class="vs-avg">⭐ ${oppAvg}</div></div>`;
   const hasGk = oppPlayers.some(p=>p.pos==='GK');
   $('stage-roster').innerHTML = `
     <div class="opp-squad-title">Состав соперника</div>
     <div class="opp-squad-grid">${oppPlayers.map(p=>`
-      <div class="opp-card"><div class="opp-ovr">${p.rating}</div><div class="opp-photo">${p.icon||'⚽'}</div><div class="opp-name">${shortName(p)}</div><div class="opp-pos">${posRu(p.pos)}</div></div>`).join('')}
+      <div class="opp-card"><div class="opp-ovr">${p.rating}</div><div class="opp-photo"><span>${p.icon||'⚽'}</span>${photoImg(p.id)}</div><div class="opp-name">${shortName(p)}</div><div class="opp-pos">${posRu(p.pos)}</div></div>`).join('')}
     </div>
     ${hasGk ? '' : '<div class="opp-warn">⚠️ Вратаря нет — в воротах полевой</div>'}`;
   CURRENT_TACTICS = {style:'attack', press:'medium'};
@@ -1034,8 +1064,8 @@ function addLog(type,html,icon){
   d.innerHTML = `<span class="log-min">${MS.min}'</span><span class="log-ico">${icon||''}</span><span class="log-txt">${html}</span>`;
   logEl.appendChild(d); logEl.scrollTop = logEl.scrollHeight;
 }
-function ico(p,group,fallback){ const k=styleOf(p,group); if(k)return psIcon(k); return fallback; }
-function defIcon(d){ const k=['guard','fight','intuit'].map(g=>styleOf(d,g)).find(Boolean); return k?psIcon(k):'🛡️'; }
+function ico(p,group,fallback){ const k=styleOf(p,group); if(k){ const im=psImg(k,'log'); if(im) return im; return psIcon(k); } return fallback; }
+function defIcon(d){ const k=['guard','fight','intuit'].map(g=>styleOf(d,g)).find(Boolean); return k?(psImg(k,'log')||psIcon(k)||'🛡️'):'🛡️'; }
 function styleTag(p,group){ const k=styleOf(p,group); return k?` (${PLAYSTYLE_DESC[k].name})`:''; }
 function pickDefender(D,excl){ const pool=D.team.filter(p=>!(excl&&excl.includes(p))); return wpick(pool.length?pool:D.team,p=>posW(p,{DF:1,MF:.65,FW:.2,GK:0.03})*(1+0.5*sB(p,'guard',1)+0.4*sB(p,'fight',1)+0.3*sB(p,'intuit',1))); }
 function giveYellow(S,p){ S.yellow[p.id]=(S.yellow[p.id]||0)+1; if(S.st[p.id]) S.st[p.id].cards++; addLog('card',`Жёлтая карточка — ${p.name}${S.yellow[p.id]>1?' (уже вторая!)':''}`,'🟨'); }
@@ -1043,7 +1073,7 @@ function updateScore(){ MS.hs=MS.H.goals; MS.as=MS.A.goals; const el = $('match-
 function scoreGoal(A,sh,txt,icon,assist){ A.goals++; updateScore(); MS.goals.push({min:MS.min,name:sh.name,side:A.key}); if(A.st[sh.id]) A.st[sh.id].goals++; if(assist && A.st[assist.id]) A.st[assist.id].assists++; const home=A.key==='home'; addLog(home?'goal-home':'goal-away', `⚽ ГОЛ! ${txt}${assist?` Ассист: ${assist.name}.`:''}`, icon||'⚽'); }
 
 const MISS_TXT=['мимо ворот','выше ворот','чуть левее штанги','чуть правее штанги','в защитника'];
-function saveText(gk,o){ if(!gk) return {t:'полевой игрок в воротах отбил мяч',i:'🛡️'}; const far=styleOf(gk,'reach'), ref=styleOf(gk,'reflex'), rsh=styleOf(gk,'rush'); if((o.kind==='long'||o.kind==='free')&&far&&R(0.75)) return {t:`${gk.name} дотянулся до мяча и отразил дальний удар (Широкий Охват)`,i:psIcon(far)}; if((o.kind==='breakaway'||o.kind==='close')&&rsh&&R(0.7)) return {t:`${gk.name} вовремя вышел из ворот и забрал мяч (Выход вратаря)`,i:psIcon(rsh)}; if(ref&&R(0.55)) return {t:`${gk.name} отбил мяч далеко в сторону (Отражение)`,i:psIcon(ref)}; return {t:`Сейв! ${gk.name} забирает мяч`,i:'🧤'}; }
+function saveText(gk,o){ if(!gk) return {t:'полевой игрок в воротах отбил мяч',i:'🛡️'}; const far=styleOf(gk,'reach'), ref=styleOf(gk,'reflex'), rsh=styleOf(gk,'rush'); if((o.kind==='long'||o.kind==='free')&&far&&R(0.75)) return {t:`${gk.name} дотянулся до мяча и отразил дальний удар (Широкий Охват)`,i:psImg(far,'log')||psIcon(far)}; if((o.kind==='breakaway'||o.kind==='close')&&rsh&&R(0.7)) return {t:`${gk.name} вовремя вышел из ворот и забрал мяч (Выход вратаря)`,i:psImg(rsh,'log')||psIcon(rsh)}; if(ref&&R(0.55)) return {t:`${gk.name} отбил мяч далеко в сторону (Отражение)`,i:psImg(ref,'log')||psIcon(ref)}; return {t:`Сейв! ${gk.name} забирает мяч`,i:'🧤'}; }
 
 function shoot(A,D,sh,o){
   o=o||{};
@@ -1069,13 +1099,13 @@ function shoot(A,D,sh,o){
   addLog('save',`${sh.name} ${lead?lead+' — ':'бьёт — '}${s.t}`,s.i);
   return 'save';
 }
-function tackleLog(A,D,a,d){ if(D.st[d.id]) D.st[d.id].tackles++; const g=styleOf(d,'guard'),f=styleOf(d,'fight'),i=styleOf(d,'intuit'); let t,ic; if(g){ t=`${d.name} отобрал мяч у ${a.name} (Страж)`; ic=psIcon(g); } else if(f){ t=`${d.name} выиграл силовую борьбу у ${a.name} (Борец)`; ic=psIcon(f); } else if(i){ t=`${d.name} прочитал обводку ${a.name} (Интуиция)`; ic=psIcon(i); } else { t=`${d.name} остановил ${a.name}`; ic='🛡️'; } addLog('defend',t,ic); if(R(0.18)) EVH.counter(D,A); }
+function tackleLog(A,D,a,d){ if(D.st[d.id]) D.st[d.id].tackles++; const g=styleOf(d,'guard'),f=styleOf(d,'fight'),i=styleOf(d,'intuit'); let t,ic; if(g){ t=`${d.name} отобрал мяч у ${a.name} (Страж)`; ic=psImg(g,'log')||psIcon(g); } else if(f){ t=`${d.name} выиграл силовую борьбу у ${a.name} (Борец)`; ic=psImg(f,'log')||psIcon(f); } else if(i){ t=`${d.name} прочитал обводку ${a.name} (Интуиция)`; ic=psImg(i,'log')||psIcon(i); } else { t=`${d.name} остановил ${a.name}`; ic='🛡️'; } addLog('defend',t,ic); if(R(0.18)) EVH.counter(D,A); }
 
 const EVH = {
   dribble(A,D){ const a=wpick(A.team,p=>posW(p,{FW:1,MF:.85,DF:.2,GK:0})*(1+1.6*sB(p,'trick',1)+0.5*sB(p,'speed',1)+0.4*sB(p,'pan',1))); spend(A,a,2.6); const n=R(0.32+sB(a,'trick',0.25))?2:1; const beaten=[]; for(let i=0;i<n;i++){ const d=pickDefender(D,beaten); spend(D,d,1.8); const pass=0.50+(E(A,a)-E(D,d))/140+sB(a,'trick',0.20)+sB(a,'pan',0.04)-sB(d,'guard',0.12)-sB(d,'intuit',0.08)-sB(d,'fight',0.05); if(!R(cl(pass,0.15,0.88))){ tackleLog(A,D,a,d); return; } beaten.push(d); } const lead=n>1?`обыграл двух защитников (${beaten[0].name} и ${beaten[1].name})${styleTag(a,'trick')}`:`обыграл ${beaten[0].name}${styleTag(a,'trick')}`; shoot(A,D,a,{kind:'close',g:0.04+sB(a,'trick',0.03),lead,icon:ico(a,'trick','🕺')}); },
   longshot(A,D){ const a=wpick(A.team,p=>posW(p,{FW:.6,MF:1,DF:.35,GK:0.01})*(1+1.2*sB(p,'cannon',1)+1.0*sB(p,'precise',1)+0.6*sB(p,'bomber',1))); const grp=styleOf(a,'cannon')?'cannon':styleOf(a,'precise')?'precise':'bomber'; shoot(A,D,a,{kind:'long',onT:-0.07,g:-0.02,lead:'пробил издали'+styleTag(a,grp),icon:ico(a,grp,'🚀')}); },
-  cross(A,D,fromCorner){ const c=wpick(A.team,p=>posW(p,{FW:.5,MF:1,DF:.6,GK:0})*(1+1.6*sB(p,'cross',1))); const rest=A.team.filter(p=>p!==c); const t=wpick(rest.length?rest:A.team,p=>posW(p,{FW:1,MF:.5,DF:.6,GK:0.02})*(1+1.2*sB(p,'header',1)+0.5*sB(p,'fight',1))); const d=pickDefender(D); spend(A,c,1.2); spend(A,t,2.2); spend(D,d,2.0); const win=0.50+(E(A,t)-E(D,d))/160+sB(t,'header',0.12)+sB(t,'fight',0.06)-sB(d,'guard',0.10)-sB(d,'fight',0.06); if(!R(cl(win,0.2,0.8))){ addLog('defend',`${d.name} выиграл верховую борьбу у ${t.name}`,defIcon(d)); return; } const hi=styleOf(t,'header'), ci=styleOf(c,'cross'); const lead=`${fromCorner?'после углового':'после навеса'} ${c.name}${ci?' (Навес)':''} головой`+(hi?' (Точный удар головой)':''); shoot(A,D,t,{kind:'header',onT:-0.03,g:sB(t,'header',0.05),assist:c,lead,icon:hi?psIcon(hi):(ci?psIcon(ci):'🎯')}); },
-  tiki(A,D){ const outf=A.team.filter(p=>p.pos!=='GK'); const pool=outf.length>1?outf:A.team; const n=R(0.4)?4:3; const chain=[]; for(let i=0;i<n;i++) chain.push(wpick(pool,p=>1+1.2*sB(p,'tiki',1))); chain.forEach(p=>spend(A,p,0.9)); const tk=chain.find(p=>styleOf(p,'tiki')); const d=pickDefender(D); const ok=0.62+sB(tk,'tiki',0.14)-(E(D,d)-E(A,chain[0]))/260-sB(d,'intuit',0.10); if(!R(cl(ok,0.25,0.9))){ addLog('defend',`${d.name} перехватил передачу в центре поля${styleTag(d,'intuit')}`,defIcon(d)); return; } const last=chain[chain.length-1]; const fin=wpick(A.team.filter(p=>p!==last),p=>posW(p,{FW:1,MF:.6,DF:.15,GK:.01})*(1+0.6*sB(p,'bomber',1))); shoot(A,D,fin,{kind:'close',g:0.05+sB(tk,'tiki',0.03),assist:last,lead:'после серии коротких пасов'+(tk?styleTag(tk,'tiki'):''),icon:tk?psIcon(styleOf(tk,'tiki')):'🔁'}); },
+  cross(A,D,fromCorner){ const c=wpick(A.team,p=>posW(p,{FW:.5,MF:1,DF:.6,GK:0})*(1+1.6*sB(p,'cross',1))); const rest=A.team.filter(p=>p!==c); const t=wpick(rest.length?rest:A.team,p=>posW(p,{FW:1,MF:.5,DF:.6,GK:0.02})*(1+1.2*sB(p,'header',1)+0.5*sB(p,'fight',1))); const d=pickDefender(D); spend(A,c,1.2); spend(A,t,2.2); spend(D,d,2.0); const win=0.50+(E(A,t)-E(D,d))/160+sB(t,'header',0.12)+sB(t,'fight',0.06)-sB(d,'guard',0.10)-sB(d,'fight',0.06); if(!R(cl(win,0.2,0.8))){ addLog('defend',`${d.name} выиграл верховую борьбу у ${t.name}`,defIcon(d)); return; } const hi=styleOf(t,'header'), ci=styleOf(c,'cross'); const lead=`${fromCorner?'после углового':'после навеса'} ${c.name}${ci?' (Навес)':''} головой`+(hi?' (Точный удар головой)':''); shoot(A,D,t,{kind:'header',onT:-0.03,g:sB(t,'header',0.05),assist:c,lead,icon:hi?(psImg(hi,'log')||psIcon(hi)):(ci?(psImg(ci,'log')||psIcon(ci)):'🎯')}); },
+  tiki(A,D){ const outf=A.team.filter(p=>p.pos!=='GK'); const pool=outf.length>1?outf:A.team; const n=R(0.4)?4:3; const chain=[]; for(let i=0;i<n;i++) chain.push(wpick(pool,p=>1+1.2*sB(p,'tiki',1))); chain.forEach(p=>spend(A,p,0.9)); const tk=chain.find(p=>styleOf(p,'tiki')); const d=pickDefender(D); const ok=0.62+sB(tk,'tiki',0.14)-(E(D,d)-E(A,chain[0]))/260-sB(d,'intuit',0.10); if(!R(cl(ok,0.25,0.9))){ addLog('defend',`${d.name} перехватил передачу в центре поля${styleTag(d,'intuit')}`,defIcon(d)); return; } const last=chain[chain.length-1]; const fin=wpick(A.team.filter(p=>p!==last),p=>posW(p,{FW:1,MF:.6,DF:.15,GK:.01})*(1+0.6*sB(p,'bomber',1))); shoot(A,D,fin,{kind:'close',g:0.05+sB(tk,'tiki',0.03),assist:last,lead:'после серии коротких пасов'+(tk?styleTag(tk,'tiki'):''),icon:tk?(psImg(styleOf(tk,'tiki'),'log')||psIcon(styleOf(tk,'tiki'))):'🔁'}); },
   counter(A,D){ const a=wpick(A.team,p=>posW(p,{FW:1,MF:.8,DF:.2,GK:0})*(1+1.5*sB(p,'speed',1))); spend(A,a,3.2); const d=pickDefender(D); spend(D,d,1.6); const race=0.55+(E(A,a)-E(D,d))/150+sB(a,'speed',0.18)-sB(d,'speed',0.10); if(!R(cl(race,0.2,0.9))){ addLog('defend',`${d.name} успел вернуться и догнал ${a.name}`,'🏃'); return; } shoot(A,D,a,{kind:'breakaway',g:0.03+sB(a,'speed',0.03),lead:'рванул в контратаку'+styleTag(a,'speed'),icon:ico(a,'speed','⚡')}); },
   breakaway(A,D){ const a=wpick(A.team,p=>posW(p,{FW:1,MF:.6,DF:.1,GK:0})*(1+1.2*sB(p,'speed',1))); spend(A,a,2.8); shoot(A,D,a,{kind:'breakaway',g:0.04+sB(a,'speed',0.03),lead:'вышел один на один с вратарём',icon:ico(a,'speed','⚡')}); },
   corner(A,D){ addLog('info',`Угловой в пользу ${A.name}`,'🚩'); EVH.cross(A,D,true); },
@@ -1088,14 +1118,14 @@ const EVH = {
   },
   penalty(A,D){
     const sim=A.team.find(p=>styleOf(p,'sim'));
-    if(sim&&R(0.6)){ const k=styleOf(sim,'sim'); spend(A,sim,1.5); if(R(0.55)){ addLog('skill',`${sim.name} упал в штрафной — судья указывает на точку! (Симулянт)`,psIcon(k)); takePenalty(A,D); } else { addLog('card',`${sim.name} упал без контакта — судья не поверил (Симулянт)`,psIcon(k)); giveYellow(A,sim); } return; }
+    if(sim&&R(0.6)){ const k=styleOf(sim,'sim'); spend(A,sim,1.5); if(R(0.55)){ addLog('skill',`${sim.name} упал в штрафной — судья указывает на точку! (Симулянт)`,psImg(k,'log')||psIcon(k)); takePenalty(A,D); } else { addLog('card',`${sim.name} упал без контакта — судья не поверил (Симулянт)`,psImg(k,'log')||psIcon(k)); giveYellow(A,sim); } return; }
     const d=pickDefender(D); spend(D,d,1.4);
     addLog('foul',`${d.name} нарушил правила в своей штрафной!`,'🚨');
     if(R(0.4)) giveYellow(D,d);
     takePenalty(A,D);
   },
-  lob(A,D){ const a=wpick(A.team,p=>posW(p,{FW:1,MF:.8,DF:.1,GK:0})*(1+2*sB(p,'lob',1))); const k=styleOf(a,'lob'); spend(A,a,1.8); shoot(A,D,a,{kind:'chip',onT:-0.02,g:0.03+sB(a,'lob',0.12),lead:k?'перебросил вратаря (Парашют)':'пробил навесом над вратарём',icon:k?psIcon(k):'🎈'}); },
-  nutmeg(A,D){ const a=wpick(A.team,p=>posW(p,{FW:1,MF:.9,DF:.15,GK:0})*(1+2.2*sB(p,'pan',1))); const d=pickDefender(D); spend(A,a,2.2); spend(D,d,1.4); const k=styleOf(a,'pan'); const ok=0.34+sB(a,'pan',0.34)+(E(A,a)-E(D,d))/200; if(!R(cl(ok,0.1,0.8))){ addLog('defend',`${a.name} попытался прокинуть мяч между ног ${d.name}, но не вышло`,'😅'); return; } shoot(A,D,a,{kind:'close',g:0.03+sB(a,'pan',0.03),lead:`прокинул мяч между ног ${d.name}${k?' (Мастер Паны)':''}`,icon:k?psIcon(k):'🌀'}); },
+  lob(A,D){ const a=wpick(A.team,p=>posW(p,{FW:1,MF:.8,DF:.1,GK:0})*(1+2*sB(p,'lob',1))); const k=styleOf(a,'lob'); spend(A,a,1.8); shoot(A,D,a,{kind:'chip',onT:-0.02,g:0.03+sB(a,'lob',0.12),lead:k?'перебросил вратаря (Парашют)':'пробил навесом над вратарём',icon:k?(psImg(k,'log')||psIcon(k)):'🎈'}); },
+  nutmeg(A,D){ const a=wpick(A.team,p=>posW(p,{FW:1,MF:.9,DF:.15,GK:0})*(1+2.2*sB(p,'pan',1))); const d=pickDefender(D); spend(A,a,2.2); spend(D,d,1.4); const k=styleOf(a,'pan'); const ok=0.34+sB(a,'pan',0.34)+(E(A,a)-E(D,d))/200; if(!R(cl(ok,0.1,0.8))){ addLog('defend',`${a.name} попытался прокинуть мяч между ног ${d.name}, но не вышло`,'😅'); return; } shoot(A,D,a,{kind:'close',g:0.03+sB(a,'pan',0.03),lead:`прокинул мяч между ног ${d.name}${k?' (Мастер Паны)':''}`,icon:k?(psImg(k,'log')||psIcon(k)):'🌀'}); },
   poke(A,D){ const a=wpick(A.team,p=>posW(p,{FW:1,MF:.55,DF:.18,GK:0.015})*(1+0.7*sB(p,'bomber',1)+0.4*sB(p,'cannon',1)+0.4*sB(p,'shootlow',1))); const grp=styleOf(a,'bomber')?'bomber':styleOf(a,'shootlow')?'shootlow':null; shoot(A,D,a,{kind:'close',lead:grp?`в штрафной${styleTag(a,grp)}`:'',icon:grp?ico(a,grp,'⚽'):'⚽'}); }
 };
 
@@ -1103,7 +1133,7 @@ function takePenalty(A,D){ const prevPhase = MS.phase; MS.phase = 'penalty'; cle
 function showPenaltyKickerChoice(A, D, mode){
   const field = A.team.filter(p=>p.pos!=='GK'); const pool = field.length ? field : A.team;
   const modal = document.createElement('div'); modal.className = 'overlay active'; modal.style.zIndex = '3000';
-  modal.innerHTML = `<div class="panel" style="max-width:420px"><div class="tactic-title">🎯 Пенальти! Кто бьёт?</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;margin-bottom:14px" id="pen-pool">${pool.map(p=>`<div class="ht-card" data-pid="${p.id}"><div class="ht-card-photo">${p.icon||'⚽'}</div><div class="ht-card-name">${shortName(p)}</div><div class="ht-card-meta">⭐${p.rating}</div></div>`).join('')}</div><div style="display:flex;gap:12px;margin-bottom:16px;justify-content:center"><button class="btn btn-ghost" id="pen-left" style="font-size:1.5rem;padding:20px 30px">← Влево</button><button class="btn btn-ghost" id="pen-right" style="font-size:1.5rem;padding:20px 30px">Вправо →</button></div><div id="pen-status" style="text-align:center;font-size:.8rem;color:var(--muted)">Выбери бьющего и направление</div></div>`;
+  modal.innerHTML = `<div class="panel" style="max-width:420px"><div class="tactic-title">🎯 Пенальти! Кто бьёт?</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;margin-bottom:14px" id="pen-pool">${pool.map(p=>`<div class="ht-card" data-pid="${p.id}"><div class="ht-card-photo"><span>${p.icon||'⚽'}</span>${photoImg(p.id)}</div><div class="ht-card-name">${shortName(p)}</div><div class="ht-card-meta">⭐${p.rating}</div></div>`).join('')}</div><div style="display:flex;gap:12px;margin-bottom:16px;justify-content:center"><button class="btn btn-ghost" id="pen-left" style="font-size:1.5rem;padding:20px 30px">← Влево</button><button class="btn btn-ghost" id="pen-right" style="font-size:1.5rem;padding:20px 30px">Вправо →</button></div><div id="pen-status" style="text-align:center;font-size:.8rem;color:var(--muted)">Выбери бьющего и направление</div></div>`;
   document.body.appendChild(modal);
   let chosen = null; let chosenDir = null;
   modal.querySelectorAll('.ht-card').forEach(el => { el.onclick = () => { chosen = pool.find(p=>p.id===el.dataset.pid); modal.querySelectorAll('.ht-card').forEach(x=>x.style.borderColor=''); el.style.borderColor = '#22c55e'; if (chosenDir) lockChoice(); }; });
@@ -1164,7 +1194,7 @@ function askFreekickChoice(A,D){
   const prevPhase = MS.phase; MS.phase = 'freekick'; clearInterval(MS.timer);
   const field = A.team.filter(p=>p.pos!=='GK'); const pool = field.length ? field : A.team;
   const modal = document.createElement('div'); modal.className = 'overlay active'; modal.style.zIndex = '3000';
-  modal.innerHTML = `<div class="panel" style="max-width:480px"><div class="tactic-title">🎯 Штрафной. Кто исполнит?</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;margin-bottom:14px">${pool.map(p=>`<div class="ht-card" data-pid="${p.id}"><div class="ht-card-photo">${p.icon||'⚽'}</div><div class="ht-card-name">${shortName(p)}</div><div class="ht-card-meta">⭐${p.rating} · sho ${p.attrs ? p.attrs.sho : '—'}</div></div>`).join('')}</div><div style="display:flex;gap:10px"><button class="btn btn-ghost" id="fk-cross" disabled>↗ Разыграть</button><button class="btn btn-primary" id="fk-shoot" disabled>🎯 Бить</button></div></div>`;
+  modal.innerHTML = `<div class="panel" style="max-width:480px"><div class="tactic-title">🎯 Штрафной. Кто исполнит?</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;margin-bottom:14px">${pool.map(p=>`<div class="ht-card" data-pid="${p.id}"><div class="ht-card-photo"><span>${p.icon||'⚽'}</span>${photoImg(p.id)}</div><div class="ht-card-name">${shortName(p)}</div><div class="ht-card-meta">⭐${p.rating} · sho ${p.attrs ? p.attrs.sho : '—'}</div></div>`).join('')}</div><div style="display:flex;gap:10px"><button class="btn btn-ghost" id="fk-cross" disabled>↗ Разыграть</button><button class="btn btn-primary" id="fk-shoot" disabled>🎯 Бить</button></div></div>`;
   document.body.appendChild(modal);
   let chosen = null;
   modal.querySelectorAll('.ht-card').forEach(el => { el.onclick = () => { chosen = pool.find(p=>p.id===el.dataset.pid); modal.querySelectorAll('.ht-card').forEach(x=>x.style.borderColor=''); el.style.borderColor = '#22c55e'; modal.querySelector('#fk-cross').disabled = false; modal.querySelector('#fk-shoot').disabled = false; }; });
@@ -1176,7 +1206,7 @@ function resumeAfterPenalty(){ MS.timer = setInterval(tick, MATCH_TICK_MS); }
 function attackProb(A,D){ let p=0.36+(strength(A)-strength(D))*0.006; if(A.tac.style==='attack')p+=0.05; else if(A.tac.style==='defense')p-=0.06; else if(A.tac.style==='possession')p+=0.02; if(D.tac.style==='defense')p-=0.04; if(A.tac.press==='high')p+=0.03; else if(A.tac.press==='low')p-=0.03; return cl(p,0.18,0.62); }
 function runAttack(A,D){
   const ib=cl(0.12+(strength(D)-strength(A))/500,0.05,0.30);
-  if(R(ib)){ const d=pickDefender(D); spend(D,d,1.4); const k=styleOf(d,'intuit')||styleOf(d,'guard'); addLog('defend',`${d.name} перехватил мяч${k?` (${PLAYSTYLE_DESC[k].name})`:''}`,k?psIcon(k):'🛡️'); return; }
+  if(R(ib)){ const d=pickDefender(D); spend(D,d,1.4); const k=styleOf(d,'intuit')||styleOf(d,'guard'); addLog('defend',`${d.name} перехватил мяч${k?` (${PLAYSTYLE_DESC[k].name})`:''}`,k?(psImg(k,'log')||psIcon(k)):'🛡️'); return; }
   const has=g=>A.team.some(p=>styleOf(p,g));
   const evs=[['dribble',16+(has('trick')?10:0)],['longshot',12+(has('cannon')||has('precise')?8:0)],['cross',12+(has('cross')?8:0)],['tiki',12+(has('tiki')?10:0)],['counter',8+(has('speed')?8:0)],['corner',7],['freekick',5+(has('precise')?3:0)],['penalty',1.2+(has('sim')?2.5:0)],['lob',2+(has('lob')?7:0)],['nutmeg',2+(has('pan')?8:0)],['breakaway',5+(has('speed')?3:0)],['poke',10]];
   if(A.key === 'home'){ const plan = getPlanBonuses(); for(const e of evs){ const b = plan[e[0]] || 0; e[1] *= (1 + b); } }
@@ -1184,7 +1214,7 @@ function runAttack(A,D){
 }
 function neutralEvents(){
   if(R(0.08)){ const S=R(0.5)?MS.H:MS.A; const p=wpick(S.team,q=>posW(q,{DF:1,MF:.8,FW:.4,GK:0})); addLog('foul',`Фол: ${p.name} (${S.name})`,'🚫'); spend(S,p,0.8); if(R(0.25)) giveYellow(S,p); }
-  [MS.H,MS.A].forEach(S=>{ const sg=S.team.find(p=>styleOf(p,'sing')); if(sg&&R(0.03)){ addLog('skill',`${sg.name} запел на поле — команда воодушевлена, силы вернулись (Певец)`,psIcon(styleOf(sg,'sing'))); S.team.forEach(p=>{ S.sta[p.id]=Math.min(100,S.sta[p.id]+2.5); }); } });
+  [MS.H,MS.A].forEach(S=>{ const sg=S.team.find(p=>styleOf(p,'sing')); if(sg&&R(0.03)){ addLog('skill',`${sg.name} запел на поле — команда воодушевлена, силы вернулись (Певец)`,psImg(styleOf(sg,'sing'),'log')||psIcon(styleOf(sg,'sing'))); S.team.forEach(p=>{ S.sta[p.id]=Math.min(100,S.sta[p.id]+2.5); }); } });
 }
 
 function runMatch(stage){
@@ -1198,8 +1228,14 @@ function runMatch(stage){
   const oppTactics = {style:rnd(['balanced','balanced','attack','defense','possession']),press:rnd(['medium','medium','high','low'])};
   MS = { stage, bonus, tactics, oppTactics, hs:0, as:0, min:0, half:1, subs:0, maxSubs: Math.min(3, STATE.bench.filter(Boolean).length), usedBench: [], timer: null, phase: 'first', goals: [], htReadyLocal:false, htReadyRemote:false, H: mkSide('home', myTeam, tactics, currentClub().name), A: mkSide('away', oppTeam, oppTactics, stage.name) };
   $('match-stage-name').textContent = stage.name;
-  $('match-home-name').textContent = currentClub().name;
-  $('match-away-name').textContent = stage.name;
+$('match-home-name').textContent = currentClub().name;
+$('match-away-name').textContent = stage.name;
+const _homeL = logoOf(currentClub()?.team);
+const _awayL = logoOf(CLUBS.find(c => c.id === CURRENT_CAL?.oppId)?.team);
+const homeLogoEl = document.querySelector('#match-modal .score-team:first-child .score-logo');
+const awayLogoEl = document.querySelector('#match-modal .score-team:last-child .score-logo');
+if (homeLogoEl) homeLogoEl.innerHTML = _homeL ? `<img src="${_homeL}" onerror="this.parentElement.textContent='🏠'">` : '🏠';
+if (awayLogoEl) awayLogoEl.innerHTML = _awayL ? `<img src="${_awayL}" onerror="this.parentElement.textContent='⚽'">` : '⚽';
   $('match-score').textContent = '0:0';
   $('match-time').textContent = '1-й тайм';
   $('clock-fill').style.width = '0%';
@@ -1252,9 +1288,9 @@ function addHalftimePanel(){
         <div class="ht-sec-head"><span class="ht-sec-title">🔄 Замены</span><span class="ht-subs-left">${remaining}/${MS.maxSubs}</span></div>
         ${remaining>0 ? `
           <div style="font-size:.66rem;font-weight:900;color:var(--muted);margin-bottom:6px;letter-spacing:1px">НА ПОЛЕ</div>
-          <div class="ht-cards" id="ht-starters">${MY.team.map((p,i)=>{ const v=Math.round(MY.sta[p.id]); const c=v>=60?'hi':v>=30?'mid':'lo'; return `<div class="ht-card" data-ht-starter="${i}"><div class="ht-card-photo">${p.icon||'⚽'}</div><div class="ht-card-name">${shortName(p)}</div><div class="ht-card-meta">⭐${p.rating} · ${posRu(p.pos)}</div><div class="sta-bar" style="margin-top:5px;height:3px"><div class="sta-fill ${c}" style="width:${v}%"></div></div></div>`; }).join('')}</div>
+          <div class="ht-cards" id="ht-starters">${MY.team.map((p,i)=>{ const v=Math.round(MY.sta[p.id]); const c=v>=60?'hi':v>=30?'mid':'lo'; return `<div class="ht-card" data-ht-starter="${i}"><div class="ht-card-photo"><span>${p.icon||'⚽'}</span>${photoImg(p.id)}</div><div class="ht-card-name">${shortName(p)}</div><div class="ht-card-meta">⭐${p.rating} · ${posRu(p.pos)}</div><div class="sta-bar" style="margin-top:5px;height:3px"><div class="sta-fill ${c}" style="width:${v}%"></div></div></div>`; }).join('')}</div>
           <div style="font-size:.66rem;font-weight:900;color:var(--muted);margin:12px 0 6px;letter-spacing:1px">СКАМЕЙКА</div>
-          <div class="ht-cards" id="ht-bench">${benchPool.length?benchPool.map((p,i)=>`<div class="ht-card" data-ht-bench="${i}"><div class="ht-card-photo">${p.icon||'⚽'}</div><div class="ht-card-name">${shortName(p)}</div><div class="ht-card-meta">⭐${p.rating} · ${posRu(p.pos)}</div></div>`).join(''):'<div class="ht-card-meta" style="grid-column:1/-1;text-align:center;padding:8px">Скамейка пуста</div>'}</div>
+          <div class="ht-cards" id="ht-bench">${benchPool.length?benchPool.map((p,i)=>`<div class="ht-card" data-ht-bench="${i}"><div class="ht-card-photo"><span>${p.icon||'⚽'}</span>${photoImg(p.id)}</div><div class="ht-card-name">${shortName(p)}</div><div class="ht-card-meta">⭐${p.rating} · ${posRu(p.pos)}</div></div>`).join(''):'<div class="ht-card-meta" style="grid-column:1/-1;text-align:center;padding:8px">Скамейка пуста</div>'}</div>
           <div class="ht-sel-info" id="ht-sel">Выбери пару</div>
           <button class="ht-sub-btn" id="ht-submit" disabled>🔄 Заменить</button>
         ` : '<div class="ht-hint" style="text-align:center">Все замены использованы</div>'}
@@ -1322,7 +1358,7 @@ function renderRatings(){
     const s = [...side.team];
     if(!s[0] || s[0].pos!=='GK'){ const gi = s.findIndex(p=>p && p.pos==='GK'); if(gi>0){ const tmp=s[0]; s[0]=s[gi]; s[gi]=tmp; } }
     function getP(idx){ return s[idx] || null; }
-    function playerHtml(p){ if(!p) return '<div class="rp-player"></div>'; const r = ratings[p.id] || 6.0; const cls = r>=7.0 ? 'hi' : r>=6 ? 'mid' : 'lo'; const st = side.st[p.id] || {}; let evHTML = ''; if(st.goals>0) evHTML += `<div class="rp-ev">⚽${st.goals>1?st.goals:''}</div>`; if(st.assists>0) evHTML += `<div class="rp-ev">👟${st.assists>1?st.assists:''}</div>`; if(st.cards>0) evHTML += `<div class="rp-ev">🟨</div>`; return `<div class="rp-player"><div class="rp-photo">${p.icon||'⚽'}<div class="rp-rating ${cls}">${r.toFixed(1)}</div></div>${evHTML?`<div class="rp-events">${evHTML}</div>`:''}<div class="rp-name">${shortName(p)}</div></div>`; }
+    function playerHtml(p){ if(!p) return '<div class="rp-player"></div>'; const r = ratings[p.id] || 6.0; const cls = r>=7.0 ? 'hi' : r>=6 ? 'mid' : 'lo'; const st = side.st[p.id] || {}; let evHTML = ''; if(st.goals>0) evHTML += `<div class="rp-ev">⚽${st.goals>1?st.goals:''}</div>`; if(st.assists>0) evHTML += `<div class="rp-ev">👟${st.assists>1?st.assists:''}</div>`; if(st.cards>0) evHTML += `<div class="rp-ev">🟨</div>`; return `<div class="rp-player"><div class="rp-photo"><span>${p.icon||'⚽'}</span>${photoImg(p.id)}<div class="rp-rating ${cls}">${r.toFixed(1)}</div></div>${evHTML?`<div class="rp-events">${evHTML}</div>`:''}<div class="rp-name">${shortName(p)}</div></div>`; }
     const rowGK = `<div class="rp-row">${playerHtml(getP(0))}</div>`;
     const rowMF = `<div class="rp-row">${playerHtml(getP(1))}${playerHtml(getP(2))}</div>`;
     const rowFW = `<div class="rp-row">${playerHtml(getP(3))}${playerHtml(getP(4))}</div>`;
@@ -1354,9 +1390,9 @@ function renderSquad(){
   const plan = GAME_PLANS[STATE.gamePlan]; const planLabel = plan ? `${plan.icon} ${plan.name}` : '—';
   const fnLabel = (STATE.gamePlan === 'false-nine' && STATE.falseNinePlayer && PLAYER_MAP[STATE.falseNinePlayer]) ? ` · 9️⃣ ${PLAYER_MAP[STATE.falseNinePlayer].name}` : '';
   $('current-plan-info').textContent = `План: ${planLabel}${fnLabel}`;
-  document.querySelectorAll('#pitch .slot').forEach(el=>{ const idx = parseInt(el.dataset.slot); const label = el.querySelector('.slot-label').textContent; const pid = STATE.starters[idx]; el.classList.remove('fn-marker'); if(pid && PLAYER_MAP[pid]){ const p = PLAYER_MAP[pid]; el.classList.add('filled'); if(STATE.gamePlan === 'false-nine' && STATE.falseNinePlayer === pid) el.classList.add('fn-marker'); el.innerHTML = `<span class="slot-label">${label}</span><div class="sp"><span>${p.icon||'⚽'}</span></div><div class="sn">${shortName(p)}</div><div class="sr">${p.rating}</div>`; } else { el.classList.remove('filled'); el.innerHTML = `<span class="slot-label">${label}</span><div style="font-size:1.6rem">+</div>`; } });
+  document.querySelectorAll('#pitch .slot').forEach(el=>{ const idx = parseInt(el.dataset.slot); const label = el.querySelector('.slot-label').textContent; const pid = STATE.starters[idx]; el.classList.remove('fn-marker'); if(pid && PLAYER_MAP[pid]){ const p = PLAYER_MAP[pid]; el.classList.add('filled'); if(STATE.gamePlan === 'false-nine' && STATE.falseNinePlayer === pid) el.classList.add('fn-marker'); el.innerHTML = `<span class="slot-label">${label}</span><div class="sp"><span>${p.icon||'⚽'}</span>${photoImg(pid)}</div><div class="sn">${shortName(p)}</div><div class="sr">${p.rating}</div>`; } else { el.classList.remove('filled'); el.innerHTML = `<span class="slot-label">${label}</span><div style="font-size:1.6rem">+</div>`; } });
   const bc = $('bench-slots'); let h = '';
-  for(let i=0;i<3;i++){ const pid = STATE.bench[i]; if(pid && PLAYER_MAP[pid]){ const p = PLAYER_MAP[pid]; h += `<div class="bench-slot filled" data-bench-slot="${i}"><div class="bp"><span>${p.icon||'⚽'}</span></div><div class="bn">${shortName(p)}</div><div class="br">${p.rating}</div></div>`; } else { h += `<div class="bench-slot" data-bench-slot="${i}">+</div>`; } }
+  for(let i=0;i<3;i++){ const pid = STATE.bench[i]; if(pid && PLAYER_MAP[pid]){ const p = PLAYER_MAP[pid]; h += `<div class="bench-slot filled" data-bench-slot="${i}"><div class="bp"><span>${p.icon||'⚽'}</span>${photoImg(pid)}</div><div class="bn">${shortName(p)}</div><div class="br">${p.rating}</div></div>`; } else { h += `<div class="bench-slot" data-bench-slot="${i}">+</div>`; } }
   bc.innerHTML = h;
 }
 function renderCalendar(){
@@ -1413,7 +1449,7 @@ function renderCollection(){
   $('collection-count').textContent = `${ownedIds.length} игроков в вашей команде`;
   if(!ownedIds.length){ g.innerHTML = '<div class="empty" style="grid-column:1/-1"><div class="empty-icon">📭</div><p>У вас пока нет игроков</p></div>'; return; }
   const sorted = ownedIds.map(id=>PLAYER_MAP[id]).filter(Boolean).sort((a,b)=>b.rating-a.rating);
-  g.innerHTML = sorted.map(p=>{ const isStarter = STATE.starters.includes(p.id); const isBench = STATE.bench.includes(p.id); const isFN = STATE.gamePlan === 'false-nine' && STATE.falseNinePlayer === p.id; const isListed = (STATE.listedPlayers || []).includes(p.id); let badge = {label:'', cls:'reserve'}; if(isListed) badge = {label:'💰 ПРОДАЖА', cls:'fn'}; else if(isFN) badge = {label:'9️⃣ Ложная девятка', cls:'fn'}; else if(isStarter) badge = {label:'СТАРТ', cls:'starter'}; else if(isBench) badge = {label:'СКАМ', cls:'bench'}; else badge = {label:'РЕЗ', cls:'reserve'}; const styles = (p.playstyles||[]).slice(0,3).map(s=>{ const silver = p.playstyleColors && p.playstyleColors[s]==='silver'; return `<span class="style-icon ${silver?'silver':''}" title="${PLAYSTYLE_DESC[s]?.name || s}">${psIcon(s)}</span>`; }).join(''); return `<div class="pcard" data-pid="${p.id}"><div class="ovr"><div class="ovr-num">${p.rating}</div><div class="ovr-pos">${posRu(p.pos)}</div></div><div class="photo"><span>${p.icon||'⚽'}</span></div><div class="name">${p.name}</div><div class="team">${p.team}</div><div class="styles">${styles}</div><div class="badge ${badge.cls}">${badge.label}</div></div>`; }).join('');
+  g.innerHTML = sorted.map(p=>{ const isStarter = STATE.starters.includes(p.id); const isBench = STATE.bench.includes(p.id); const isFN = STATE.gamePlan === 'false-nine' && STATE.falseNinePlayer === p.id; const isListed = (STATE.listedPlayers || []).includes(p.id); let badge = {label:'', cls:'reserve'}; if(isListed) badge = {label:'💰 ПРОДАЖА', cls:'fn'}; else if(isFN) badge = {label:'9️⃣ Ложная девятка', cls:'fn'}; else if(isStarter) badge = {label:'СТАРТ', cls:'starter'}; else if(isBench) badge = {label:'СКАМ', cls:'bench'}; else badge = {label:'РЕЗ', cls:'reserve'}; const styles = (p.playstyles||[]).slice(0,3).map(s=>{ const silver = p.playstyleColors && p.playstyleColors[s]==='silver'; return `<span class="style-icon ${silver?'silver':''}" title="${PLAYSTYLE_DESC[s]?.name || s}">${psImg(s) || psIcon(s)}</span>`; }).join(''); return `<div class="pcard" data-pid="${p.id}"><div class="ovr"><div class="ovr-num">${p.rating}</div><div class="ovr-pos">${posRu(p.pos)}</div></div><div class="photo"><span>${p.icon||'⚽'}</span>${photoImg(p.id)}</div><div class="name">${p.name}</div><div class="team">${p.team}</div><div class="styles">${styles}</div><div class="badge ${badge.cls}">${badge.label}</div></div>`; }).join('');
   g.querySelectorAll('.pcard').forEach(c=>{ c.onclick = () => showPlayerDetail(c.dataset.pid); });
 }
 function renderHistory(){
@@ -1445,14 +1481,30 @@ function showPlayerDetail(pid){
   const p = PLAYER_MAP[pid]; if(!p) return;
   const attrLabels = {ref:'Реакция',div:'Бросок',han:'Игра руками',kic:'Удар от ворот',spd:'Скорость',pos:'Позиция',fin:'Завершение',sho:'Удар',pas:'Пас',dri:'Дриблинг',def:'Защита',phy:'Физика'};
   const attrs = p.attrs ? Object.entries(p.attrs).map(([k,v])=>`<div style="background:var(--bg-2);padding:8px 12px;border-radius:8px;display:flex;justify-content:space-between"><span style="color:var(--muted);font-size:.72rem">${attrLabels[k]||k}</span><span style="font-weight:900;color:${v>=75?'var(--green)':v>=55?'var(--gold)':'var(--red)'}">${v}</span></div>`).join('') : '';
-  const styles = p.playstyles && p.playstyles.length ? p.playstyles.map(s=>{ const info = PLAYSTYLE_DESC[s] || {name:s,desc:''}; const silver = p.playstyleColors && p.playstyleColors[s]==='silver'; return `<div style="background:var(--bg-2);padding:10px;border-radius:8px;display:flex;gap:10px;align-items:center"><span style="font-size:1.2rem">${psIcon(s)}</span><div><div style="font-weight:900;font-size:.8rem;color:${silver?'#94a3b8':'var(--gold)'}">${info.name}</div><div style="font-size:.66rem;color:var(--muted)">${info.desc}</div></div></div>`; }).join('') : '<div style="color:var(--muted);font-size:.8rem;text-align:center;padding:10px">Нет плейстайлов</div>';
+  const styles = p.playstyles && p.playstyles.length ? p.playstyles.map(s=>{ const info = PLAYSTYLE_DESC[s] || {name:s,desc:''}; const silver = p.playstyleColors && p.playstyleColors[s]==='silver'; return `<div style="background:var(--bg-2);padding:10px;border-radius:8px;display:flex;gap:10px;align-items:center"><span style="font-size:1.2rem;width:38px;height:38px;display:grid;place-items:center;flex-shrink:0">${psImg(s)||psIcon(s)}</span><div><div style="font-weight:900;font-size:.8rem;color:${silver?'#94a3b8':'var(--gold)'}">${info.name}</div><div style="font-size:.66rem;color:var(--muted)">${info.desc}</div></div></div>`; }).join('') : '<div style="color:var(--muted);font-size:.8rem;text-align:center;padding:10px">Нет плейстайлов</div>';
   const isOwned = (STATE.owned || []).includes(pid);
   const isListed = (STATE.listedPlayers || []).includes(pid);
   const listingBtn = isOwned
     ? `<button class="btn ${isListed ? 'btn-ghost' : 'btn-gold'} btn-block" id="detail-listing-btn" style="margin-top:20px">${isListed ? '❌ Снять с продажи' : '💰 Выставить на продажу'}</button>`
     : '';
 
-  $('detail-content').innerHTML = `<div style="text-align:center;margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--line)">...<div><div style="font-size:.7rem;font-weight:900;color:var(--cyan);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">Плейстайлы</div><div style="display:flex;flex-direction:column;gap:6px">${styles}</div></div>${listingBtn}`;
+  $('detail-content').innerHTML = `
+  <div style="text-align:center;margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--line)">
+    <div class="detail-photo" style="width:100px;height:100px;border-radius:50%;border:3px solid var(--cyan);background:var(--bg-2);display:grid;place-items:center;font-size:3rem;overflow:hidden;position:relative;margin:0 auto;color:var(--muted)">
+      <span>${p.icon||'⚽'}</span>${photoImg(p.id)}
+    </div>
+    <div style="font-size:1.3rem;font-weight:900;margin-top:10px">${p.name}</div>
+    <div style="font-size:.78rem;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:1px">${posRu(p.pos,true)} · ${p.team}</div>
+  </div>
+  <div style="margin-bottom:16px">
+    <div style="font-size:.72rem;font-weight:900;color:var(--cyan);text-transform:uppercase;letter-spacing:1.2px;margin-bottom:10px">📊 Характеристики</div>
+    <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px">${attrs}</div>
+  </div>
+  <div style="margin-bottom:16px">
+    <div style="font-size:.7rem;font-weight:900;color:var(--cyan);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">Плейстайлы</div>
+    <div style="display:flex;flex-direction:column;gap:6px">${styles}</div>
+  </div>
+  ${listingBtn}`;
   $('player-detail').classList.add('active');
   if($('detail-listing-btn')) $('detail-listing-btn').onclick = () => { sfxClick(); togglePlayerListing(pid); };
 }
@@ -1471,7 +1523,7 @@ function openPickModal(){
   list.sort((a,b)=>b.rating-a.rating);
   const grid = $('pick-grid');
   if(!list.length){ grid.innerHTML = '<div class="empty" style="grid-column:1/-1"><div class="empty-icon">📭</div><p>Нет свободных игроков</p></div>'; }
-  else { grid.innerHTML = list.map(p=>`<div class="pcard" data-pid="${p.id}"><div class="ovr"><div class="ovr-num">${p.rating}</div><div class="ovr-pos">${posRu(p.pos)}</div></div><div class="photo"><span>${p.icon||'⚽'}</span></div><div class="name">${p.name}</div><div class="team">${p.team}</div></div>`).join(''); grid.querySelectorAll('.pcard').forEach(card=>{ card.onclick = () => assignPlayer(card.dataset.pid); }); }
+  else { grid.innerHTML = list.map(p=>`<div class="pcard" data-pid="${p.id}"><div class="ovr"><div class="ovr-num">${p.rating}</div><div class="ovr-pos">${posRu(p.pos)}</div></div><div class="photo"><span>${p.icon||'⚽'}</span>${photoImg(p.id)}</div><div class="name">${p.name}</div><div class="team">${p.team}</div></div>`).join(''); grid.querySelectorAll('.pcard').forEach(card=>{ card.onclick = () => assignPlayer(card.dataset.pid); }); }
   $('pick-remove').style.display = currentId ? 'block' : 'none';
   $('player-pick').classList.add('active');
 }
@@ -1596,7 +1648,7 @@ function renderTransferPlayers(clubId){
     const ask = askingPrice(p);
     return `<div class="pcard" data-tpid="${p.id}">
       <div class="ovr"><div class="ovr-num">${p.rating}</div><div class="ovr-pos">${posRu(p.pos)}</div></div>
-      <div class="photo"><span>${p.icon||'⚽'}</span></div>
+      <div class="photo"><span>${p.icon||'⚽'}</span>${photoImg(p.id)}</div>
       <div class="name">${p.name}</div>
       <div class="team">${p.team}</div>
       <div class="badge reserve" style="color:var(--gold)">💰 ~${ask}</div>
@@ -1914,7 +1966,7 @@ function vassalTakePlayer(){
   const grid = modal.querySelector('#vp-grid');
   grid.innerHTML = [...arsenalPlayers].sort((a,b)=>b.rating-a.rating).map(p => `<div class="pcard" data-vp="${p.id}">
     <div class="ovr"><div class="ovr-num">${p.rating}</div><div class="ovr-pos">${posRu(p.pos)}</div></div>
-    <div class="photo"><span>${p.icon||'⚽'}</span></div>
+    <div class="photo"><span>${p.icon||'⚽'}</span>${photoImg(p.id)}</div>
     <div class="name">${p.name}</div>
     <div class="team">${p.team}</div>
   </div>`).join('');
