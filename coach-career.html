@@ -279,11 +279,12 @@ body{background:radial-gradient(1200px 800px at 50% -10%,rgba(0,229,255,.08),tra
 .result-pitch{background:linear-gradient(180deg,#0d4d2a,#0a3a1f);border-radius:16px;padding:22px 10px;position:relative;border:1px solid rgba(255,255,255,.1);width:100%;max-width:360px;margin:0 auto}
 .rp-row{display:flex;justify-content:center;align-items:center;gap:20px;height:70px;margin-bottom:10px;position:relative;z-index:1}
 .rp-row:last-child{margin-bottom:0}
-.rp-player{display:flex;flex-direction:column;align-items:center;width:64px}
-.rp-photo{width:46px;height:46px;border-radius:50%;background:var(--bg-2);border:2px solid var(--cyan);display:grid;place-items:center;font-size:1.2rem;position:relative}
+.rp-player{position:relative;display:flex;flex-direction:column;align-items:center;width:64px}
+.rp-photo{width:46px;height:46px;border-radius:50%;background:var(--bg-2);border:2px solid var(--cyan);display:grid;place-items:center;font-size:1.2rem;position:relative;overflow:hidden}
 .rp-name{font-size:.6rem;font-weight:800;text-align:center;margin-top:4px;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;width:100%}
 .rp-events{display:flex;gap:2px;justify-content:center;flex-wrap:wrap;margin-top:2px;position:relative;z-index:1}
 .rp-ev{font-size:.6rem;font-weight:900;line-height:1}
+.rp-rating{position:absolute;top:-8px;right:-4px;font-size:.65rem;font-weight:900;padding:2px 6px;border-radius:6px;z-index:3;border:1px solid rgba(0,0,0,.2)}
 .rp-rating.hi{background:var(--green);color:#04121c}
 .rp-rating.mid{background:var(--gold-2);color:#3a1e00}
 .rp-rating.lo{background:var(--red);color:#fff}
@@ -1081,7 +1082,7 @@ function styleTag(p,group){ const k=styleOf(p,group); return k?` (${PLAYSTYLE_DE
 function pickDefender(D,excl){ const pool=D.team.filter(p=>!(excl&&excl.includes(p))); return wpick(pool.length?pool:D.team,p=>posW(p,{DF:1,MF:.65,FW:.2,GK:0.03})*(1+0.5*sB(p,'guard',1)+0.4*sB(p,'fight',1)+0.3*sB(p,'intuit',1))); }
 function giveYellow(S,p){ S.yellow[p.id]=(S.yellow[p.id]||0)+1; if(S.st[p.id]) S.st[p.id].cards++; addLog('card',`Жёлтая карточка — ${p.name}${S.yellow[p.id]>1?' (уже вторая!)':''}`,'🟨'); }
 function updateScore(){ MS.hs=MS.H.goals; MS.as=MS.A.goals; const el = $('match-score'); if(el) el.textContent=`${MS.hs}:${MS.as}`; }
-function scoreGoal(A,sh,txt,icon,assist){ A.goals++; updateScore(); MS.goals.push({min:MS.min,name:sh.name,side:A.key}); if(A.st[sh.id]) A.st[sh.id].goals++; if(assist && A.st[assist.id]) A.st[assist.id].assists++; const home=A.key==='home'; addLog(home?'goal-home':'goal-away', `⚽ ГОЛ! ${txt}${assist?` Ассист: ${assist.name}.`:''}`, icon||'⚽'); }
+function scoreGoal(A,sh,txt,icon,assist){ A.goals++; updateScore(); MS.goals.push({min:MS.min,name:sh.name,side:A.key}); if(A.st[sh.id]) A.st[sh.id].goals++; if(assist && A.st[assist.id]) A.st[assist.id].assists++; const home=A.key==='home'; addLog(home?'goal-home':'goal-away', `⚽ ГОЛ! ${txt}${assist?` Ассист: ${assist.name}.`:''}`, icon||'⚽'); sfxGoal(); }
 
 const MISS_TXT=['мимо ворот','выше ворот','чуть левее штанги','чуть правее штанги','в защитника'];
 function saveText(gk,o){ if(!gk) return {t:'полевой игрок в воротах отбил мяч',i:'🛡️'}; const far=styleOf(gk,'reach'), ref=styleOf(gk,'reflex'), rsh=styleOf(gk,'rush'); if((o.kind==='long'||o.kind==='free')&&far&&R(0.75)) return {t:`${gk.name} дотянулся до мяча и отразил дальний удар (Широкий Охват)`,i:psImg(far,'log')||psIcon(far)}; if((o.kind==='breakaway'||o.kind==='close')&&rsh&&R(0.7)) return {t:`${gk.name} вовремя вышел из ворот и забрал мяч (Выход вратаря)`,i:psImg(rsh,'log')||psIcon(rsh)}; if(ref&&R(0.55)) return {t:`${gk.name} отбил мяч далеко в сторону (Отражение)`,i:psImg(ref,'log')||psIcon(ref)}; return {t:`Сейв! ${gk.name} забирает мяч`,i:'🧤'}; }
@@ -1264,6 +1265,7 @@ if (awayLogoEl) awayLogoEl.innerHTML = _awayL ? `<img src="${_awayL}" onerror="t
   addLog('info', `${stage.name} играет в ${styleRu} стиль`, '📋');
   if(!oppTeam.some(p=>p.pos==='GK')) addLog('info', `У ${stage.name} нет вратаря — в воротах полевой игрок`, '⚠️');
   renderStaPanel();
+  sfxWhistle();
   MS.timer = setInterval(tick, MATCH_TICK_MS);
 }
 function tick(){
@@ -1282,7 +1284,7 @@ function tick(){
   if(MS.half===2 && MS.min>=30){ endMatch(); return; }
 }
 function updateClock(){ const halfM = MS.half===1 ? MS.min : MS.min-15; $('clock-fill').style.width = Math.min(100, (halfM/15)*100)+'%'; const lbl = MS.half===1 ? '1-й тайм' : '2-й тайм'; $('half-lbl').textContent = `${lbl} · ${MS.min}'`; $('match-time').textContent = lbl; }
-function endFirstHalf(){ clearInterval(MS.timer); MS.phase = 'ht'; $('match-time').textContent = 'ПЕРЕРЫВ'; [MS.H,MS.A].forEach(S=>S.team.forEach(p=>{ S.sta[p.id]=Math.min(100,S.sta[p.id]+16+Math.random()*8); })); renderStaPanel(); addHalftimePanel(); }
+function endFirstHalf(){ clearInterval(MS.timer); MS.phase = 'ht'; $('match-time').textContent = 'ПЕРЕРЫВ'; sfxWhistle(); [MS.H,MS.A].forEach(S=>S.team.forEach(p=>{ S.sta[p.id]=Math.min(100,S.sta[p.id]+16+Math.random()*8); })); renderStaPanel(); addHalftimePanel(); }
 
 function addHalftimePanel(){
   const MY = MS.H;
@@ -1324,7 +1326,7 @@ function addHalftimePanel(){
   const continueBtn = document.querySelector('#halftime-container #ht-continue');
   if(continueBtn) continueBtn.onclick = () => resumeMatch();
 }
-function resumeMatch(){ $('halftime-container').innerHTML = ''; MS.phase = 'second'; MS.half = 2; MS.min = 15; $('match-time').textContent = '2-й тайм'; updateClock(); MS.H.logged = {}; MS.H.team.forEach(p=>{ const v=MS.H.sta[p.id]; if(v<50)MS.H.logged[p.id+'50']=1; if(v<25)MS.H.logged[p.id+'25']=1; }); const styleRu2={attack:'атака',balanced:'баланс',defense:'защита',possession:'контроль'}[MS.tactics.style]; addLog('info',`2-й тайм. Тактика: ${styleRu2}, прессинг: ${MS.tactics.press}`,'▶️'); MS.timer = setInterval(tick, MATCH_TICK_MS); }
+function resumeMatch(){ $('halftime-container').innerHTML = ''; MS.phase = 'second'; MS.half = 2; MS.min = 15; $('match-time').textContent = '2-й тайм'; updateClock(); MS.H.logged = {}; MS.H.team.forEach(p=>{ const v=MS.H.sta[p.id]; if(v<50)MS.H.logged[p.id+'50']=1; if(v<25)MS.H.logged[p.id+'25']=1; }); const styleRu2={attack:'атака',balanced:'баланс',defense:'защита',possession:'контроль'}[MS.tactics.style]; addLog('info',`2-й тайм. Тактика: ${styleRu2}, прессинг: ${MS.tactics.press}`,'▶️'); sfxWhistle(); MS.timer = setInterval(tick, MATCH_TICK_MS); }
 
 function endMatch(){
   clearInterval(MS.timer); MS.phase = 'ended'; $('match-time').textContent = 'Матч окончен';
@@ -1334,9 +1336,11 @@ function endMatch(){
   const stage = MS.stage; const bonus = MS.bonus;
   let baseReward; if(result==='win') baseReward = stage.reward; else if(result==='draw') baseReward = Math.round(stage.reward*0.5); else baseReward = Math.round(stage.reward*0.2);
   const goalBonus = hs * bonus.rewardPerGoal; const total = baseReward + goalBonus + CLUB_MATCH_INCOME; STATE.coins += total;
-  if(result==='win'){ STATE.wins++; STATE.reputation = cl(STATE.reputation + 3, 0, 100); if(stage.isBoss){ STATE.trophies.push({name: stage.name + ' — Кубок', season: STATE.season, day: STATE.day}); STATE.reputation = cl(STATE.reputation + 5, 0, 100); } }
+  if(result==='win'){ sfxFanfare(); STATE.wins++; STATE.reputation = cl(STATE.reputation + 3, 0, 100); if(stage.isBoss){ STATE.trophies.push({name: stage.name + ' — Кубок', season: STATE.season, day: STATE.day}); STATE.reputation = cl(STATE.reputation + 5, 0, 100); } }
+  
   else if(result==='loss'){ STATE.losses++; STATE.reputation = Math.max(0, STATE.reputation - 2); }
   else { STATE.draws++; }
+  if(result!=='win') sfxWhistle();
   STATE.goalsFor += hs; STATE.goalsAgainst += as;
   STATE.history.unshift({stageName: stage.name, homeScore: hs, awayScore: as, result, reward: total, date: new Date().toISOString()});
   if(STATE.history.length > 50) STATE.history = STATE.history.slice(0,50);
@@ -1369,7 +1373,7 @@ function renderRatings(){
     const s = [...side.team];
     if(!s[0] || s[0].pos!=='GK'){ const gi = s.findIndex(p=>p && p.pos==='GK'); if(gi>0){ const tmp=s[0]; s[0]=s[gi]; s[gi]=tmp; } }
     function getP(idx){ return s[idx] || null; }
-    function playerHtml(p){ if(!p) return '<div class="rp-player"></div>'; const r = ratings[p.id] || 6.0; const cls = r>=7.0 ? 'hi' : r>=6 ? 'mid' : 'lo'; const st = side.st[p.id] || {}; let evHTML = ''; if(st.goals>0) evHTML += `<div class="rp-ev">⚽${st.goals>1?st.goals:''}</div>`; if(st.assists>0) evHTML += `<div class="rp-ev">👟${st.assists>1?st.assists:''}</div>`; if(st.cards>0) evHTML += `<div class="rp-ev">🟨</div>`; return `<div class="rp-player"><div class="rp-photo"><span>${p.icon||'⚽'}</span>${photoImg(p.id)}<div class="rp-rating ${cls}">${r.toFixed(1)}</div></div>${evHTML?`<div class="rp-events">${evHTML}</div>`:''}<div class="rp-name">${shortName(p)}</div></div>`; }
+    function playerHtml(p){ if(!p) return '<div class="rp-player"></div>'; const r = ratings[p.id] || 6.0; const cls = r>=7.0 ? 'hi' : r>=6 ? 'mid' : 'lo'; const st = side.st[p.id] || {}; let evHTML = ''; if(st.goals>0) evHTML += `<div class="rp-ev">⚽${st.goals>1?st.goals:''}</div>`; if(st.assists>0) evHTML += `<div class="rp-ev">👟${st.assists>1?st.assists:''}</div>`; if(st.cards>0) evHTML += `<div class="rp-ev">🟨</div>`; return `<div class="rp-player"><div class="rp-rating ${cls}">${r.toFixed(1)}</div><div class="rp-photo"><span>${p.icon||'⚽'}</span>${photoImg(p.id)}</div>${evHTML?`<div class="rp-events">${evHTML}</div>`:''}<div class="rp-name">${shortName(p)}</div></div>`; }
     const rowGK = `<div class="rp-row">${playerHtml(getP(0))}</div>`;
     const rowMF = `<div class="rp-row">${playerHtml(getP(1))}${playerHtml(getP(2))}</div>`;
     const rowFW = `<div class="rp-row">${playerHtml(getP(3))}${playerHtml(getP(4))}</div>`;
@@ -1565,7 +1569,26 @@ function askConfirm(title, text, okLabel, onOk){ $('confirm-title').textContent 
 function addCareerLog(text, type){ STATE.log.push({day:STATE.day, season:STATE.season, text, type}); if(STATE.log.length > 100) STATE.log = STATE.log.slice(-100); }
 let toastTimer = null;
 function toast(msg, type){ const el = $('toast'); el.textContent = msg; el.className = 'toast ' + (type||'success') + ' show'; clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 3000); }
-function sfxClick(){ try{ if(!window._ac) window._ac = new (window.AudioContext||window.webkitAudioContext)(); const o = window._ac.createOscillator(), g = window._ac.createGain(); o.type = 'square'; o.frequency.value = 600; g.gain.setValueAtTime(.05, window._ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, window._ac.currentTime + .05); o.connect(g); g.connect(window._ac.destination); o.start(); o.stop(window._ac.currentTime + .05); }catch(e){} }
+let audioCtx = null;
+function initAudio(){ try{ if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} }
+function playTone(freq, dur, type='sine', vol=.1){
+  try{
+    initAudio(); if(!audioCtx) return;
+    const o = audioCtx.createOscillator(); const g = audioCtx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001, audioCtx.currentTime + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  }catch(e){}
+}
+function sfxClick(){ playTone(600,.05,'square',.05); }
+function sfxGoal(){ playTone(880,.15,'sine',.15); setTimeout(()=>playTone(1320,.3,'sine',.15),100); }
+function sfxWhistle(){ playTone(1200,.4,'sawtooth',.06); }
+function sfxFanfare(){ [523,659,784,1047].forEach((f,i)=>setTimeout(()=>playTone(f,.3,'triangle',.12),i*100)); }
+function sfxOpen(){ playTone(400,.15,'square',.08); setTimeout(()=>playTone(600,.15,'square',.08),120); }
+function sfxBuild(){ [200,240,290,350,430,520,640,800,1000].forEach((f,i)=>setTimeout(()=>playTone(f,.2,'sawtooth',.07),i*190)); }
+function sfxBoom(){ playTone(80,.6,'sine',.3); playTone(55,.9,'sine',.3); [523,659,784,1047,1319].forEach((f,i)=>setTimeout(()=>playTone(f,.5,'triangle',.14),150+i*90)); }
 /* ============ TRANSFERS ============ */
 const CLUB_MATCH_INCOME = 70;
 
