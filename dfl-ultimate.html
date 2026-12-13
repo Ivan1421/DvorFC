@@ -1465,6 +1465,85 @@ body{
   box-shadow:0 0 14px rgba(255,255,255,.6), inset 0 0 12px rgba(255,255,255,.2);
   animation: none;
 }
+
+/* ============ MODE SELECT ============ */
+#mode-select{
+  display:none;
+  min-height:100vh;
+  flex-direction:column;
+  align-items:center;
+  justify-content:flex-start;
+  padding:40px 20px;
+  background:radial-gradient(circle at 50% 30%,rgba(0,229,255,.12),transparent 60%),var(--bg)
+}
+#mode-select.active{display:flex}
+.mode-header{text-align:center;margin-bottom:40px;padding-top:20px}
+.mode-header h1{font-size:2rem;font-weight:900;background:var(--grad);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:8px}
+.mode-header p{color:var(--muted);font-size:.9rem;font-weight:600}
+.mode-card{
+  background:var(--panel);
+  border:1px solid var(--line-2);
+  border-radius:var(--radius);
+  padding:24px 20px;
+  max-width:320px;
+  width:100%;
+  text-align:center;
+  cursor:pointer;
+  transition:.3s cubic-bezier(.2,.8,.2,1);
+  box-shadow:var(--shadow-sm);
+  position:relative;
+  overflow:hidden
+}
+.mode-card::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 0%,var(--mode-glow,rgba(0,229,255,.2)),transparent 70%);opacity:0;transition:.3s;pointer-events:none}
+.mode-card:hover{transform:translateY(-8px);box-shadow:0 24px 50px rgba(0,0,0,.6);border-color:var(--mode-color,var(--cyan))}
+.mode-card:hover::before{opacity:1}
+.mode-card:active{transform:translateY(-4px) scale(.98)}
+.mode-card.player{--mode-color:var(--cyan);--mode-glow:rgba(0,229,255,.4)}
+.mode-card.coach{--mode-color:var(--violet);--mode-glow:rgba(168,85,247,.4)}
+.mode-card.manager{--mode-color:var(--gold);--mode-glow:rgba(255,209,102,.4)}
+
+/* Рамка для картинки — всегда видна */
+.mode-img-frame{
+  width:100%;
+  aspect-ratio:4/3;
+  max-width:280px;
+  margin:0 auto 22px auto;
+  border-radius:20px;
+  border:3px solid var(--mode-color, var(--line-2));
+  background:var(--bg-2);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  overflow:hidden;
+  position:relative;
+  transition:transform .3s, border-color .3s, box-shadow .3s;
+  box-shadow:0 0 16px var(--mode-glow,rgba(0,229,255,.2))
+}
+.mode-img-frame img{
+  width:100%;
+  height:100%;
+  object-fit:contain;
+  display:block;
+  padding:10px;
+  box-sizing:border-box;
+  filter:drop-shadow(0 4px 16px var(--mode-glow,rgba(0,229,255,.3)))
+}
+.mode-img-placeholder{font-size:2.5rem;opacity:0.3}
+
+/* Эффекты при наведении */
+.mode-card:hover .mode-img-frame{
+  transform:scale(1.06);
+  border-color:var(--mode-color,var(--cyan));
+  box-shadow:0 0 32px var(--mode-glow,rgba(0,229,255,.6))
+}
+.mode-card:hover .mode-img-frame img{
+  filter:drop-shadow(0 6px 24px var(--mode-glow,rgba(0,229,255,.6)))
+}
+
+.mode-title{font-size:1.2rem;font-weight:900;margin-bottom:6px;background:linear-gradient(135deg,var(--mode-color),#fff);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.mode-desc{font-size:.78rem;color:var(--muted);font-weight:600;line-height:1.4}
+.mode-grid{display:grid;grid-template-columns:1fr;gap:20px;max-width:900px;width:100%}
+@media(min-width:720px){.mode-grid{grid-template-columns:1fr 1fr 1fr}}
 </style>
 </head>
 <body>
@@ -1508,7 +1587,39 @@ body{
     <p style="margin-top:12px">Причина: <b id="ban-reason"></b></p>
   </div>
 </div>
+<!-- MODE SELECT -->
+<div id="mode-select">
+  <!-- Текст сверху -->
+  <div class="mode-header">
+    <h1>Выбери режим</h1>
+    <p>Привет, <b id="mode-user-name" style="color:var(--cyan)"></b>! Во что сыграем?</p>
+  </div>
+  
+  <!-- Режимы снизу -->
+  <div class="mode-grid">
+    
+    <!-- Карточка 1: DFL Ultimate -->
+    <div class="mode-card manager" data-mode="manager">
+      <div class="mode-img-frame">
+        <img src="db8aff34-8c7c-46cc-9b81-8f806229ebe1-no-bg-preview (carve.photos).png" alt="Карьера игрока">
+      </div>
+      <div class="mode-title">DFL Ultimate</div>
+      <div class="mode-desc">Кампания · Коллекция · Матчи с друзьями</div>
+    </div>
+    
 
+    
+    <!-- Карточка 3: Карьера тренера -->
+    <div class="mode-card coach" data-mode="coach">
+      <div class="mode-img-frame">
+        <img src="610fa785-bf4c-4cfb-bb78-d3c5c0addfb4-no-bg-preview (carve.photos).png" alt="Карьера игрока">
+      </div>
+      <div class="mode-title">Карьера тренера</div>
+      <div class="mode-desc">Управляй клубом: тактика, состав, трансферный рынок</div>
+    </div>
+    
+  </div>
+</div>
 <!-- APP -->
 <div id="app">
   <div class="topbar">
@@ -1520,6 +1631,7 @@ body{
         <div class="coin mem" id="mem-display"><span>🎞️</span><span id="mem-count">0</span></div>
       </div>
       <div class="user-chip" id="user-chip" title="Нажми, чтобы изменить название команды">
+        <button class="logout-btn" id="btn-mode-back" style="background:rgba(168,85,247,.15);color:#c084fc;border-color:rgba(168,85,247,.3)">🔄 Режим</button>
         <div id="current-user"></div>
         <button class="logout-btn" id="btn-logout">Выход</button>
       </div>
@@ -3246,10 +3358,10 @@ async function startApp(){
   startPoll();
   if(BANNED){ showBan(); return; }
   updateUserDisplay();
-  $('login-screen').classList.remove('active');
-  $('ban-screen').classList.remove('active');
-  $('app').classList.add('active');
-  renderAll();
+$('login-screen').classList.remove('active');
+$('ban-screen').classList.remove('active');
+$('mode-select').classList.add('active');
+$('mode-user-name').textContent = STATE.teamName || UNAME;
 
   // если у игрока ещё нет названия команды — попросить ввести
   if (!STATE.teamName) {
@@ -6860,6 +6972,22 @@ function toast(msg,type){
 document.addEventListener('DOMContentLoaded',()=>{
   document.addEventListener('click',initAudio,{once:true});
   document.addEventListener('touchstart',initAudio,{once:true});
+  document.querySelectorAll('#mode-select .mode-card').forEach(card => {
+  card.onclick = () => {
+    sfxClick();
+    const mode = card.dataset.mode;
+    if (mode === 'manager') {
+      $('mode-select').classList.remove('active');
+      $('app').classList.add('active');
+      renderAll();
+      if (!STATE.teamName) setTimeout(() => openTeamNameModal(), 500);
+    } else if (mode === 'player') {
+      window.location.href = 'player-career.html';
+    } else if (mode === 'coach') {
+      window.location.href = 'coach-career.html';
+    }
+  };
+});
   setupTabs(); setupSquad(); setupPick(); setupModals(); setupPackReveal(); setupFriends();
   const dfl=checkDFLSession();
   if(dfl){
@@ -6879,7 +7007,11 @@ document.addEventListener('DOMContentLoaded',()=>{
   setTimeout(()=>{ const pre=$('preloader'); pre.classList.add('hidden'); setTimeout(()=>pre.remove(),600); },700);
   $('login-screen').classList.add('active');
 });
-
+$('btn-mode-back').onclick = () => {
+  sfxClick();
+  $('app').classList.remove('active');
+  $('mode-select').classList.add('active');
+};
 </script>
 </body>
 </html>
