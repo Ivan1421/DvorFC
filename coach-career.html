@@ -548,6 +548,7 @@ body{background:radial-gradient(1200px 800px at 50% -10%,rgba(0,229,255,.08),tra
     <div style="font-size:.74rem;color:var(--muted);font-weight:600;margin-bottom:12px;line-height:1.5">Вы — президент ФК МЕРА. У вас полная власть над дочерним клубом.</div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">
       <button class="btn btn-gold" id="vassal-take-player" style="padding:12px;font-size:.78rem">👤 Забрать игрока</button>
+      <button class="btn btn-primary" id="vassal-give-player" style="padding:12px;font-size:.78rem">📤 Отдать игрока</button>
       <button class="btn btn-gold" id="vassal-take-money" style="padding:12px;font-size:.78rem">💰 Забрать 150 монет</button>
       <button class="btn btn-danger" id="vassal-delete-club" style="padding:12px;font-size:.78rem">🗑️ Расформировать клуб</button>
     </div>
@@ -2149,7 +2150,75 @@ function vassalTakeMoney(){
   toast(`Забрано ${amount} 💰 у ФК Арсенал`,'success');
   saveState(); renderTop(); renderVassalPanel(); renderDashboard();
 }
+function vassalGivePlayer(){
+  if(!hasVassalArsenal()) return;
+  const ownedPlayers = (STATE.owned || []).filter(pid => PLAYER_MAP[pid]);
+  if(!ownedPlayers.length){ toast('У вас нет игроков для передачи','warn'); return; }
 
+  const modal = document.createElement('div');
+  modal.className = 'overlay active';
+  modal.style.zIndex = '3000';
+  modal.innerHTML = `
+    <div class="panel" style="max-width:640px">
+      <button class="close-x" id="vgp-close">×</button>
+      <div style="text-align:center;font-size:1.05rem;font-weight:900;color:var(--cyan);margin-bottom:6px">📤 Отдать игрока в Арсенал</div>
+      <div style="text-align:center;font-size:.74rem;color:var(--muted);margin-bottom:14px">Игрок перейдёт в Арсенал бесплатно. Его можно будет забрать обратно через «Забрать игрока».</div>
+      <div class="pgrid" id="vgp-grid"></div>
+    </div>`;
+  document.body.appendChild(modal);
+
+  const grid = modal.querySelector('#vgp-grid');
+  const sorted = [...ownedPlayers].map(pid => PLAYER_MAP[pid]).filter(Boolean).sort((a,b)=>b.rating-a.rating);
+  grid.innerHTML = sorted.map(p => `<div class="pcard" data-vgp="${p.id}">
+    <div class="ovr"><div class="ovr-num">${p.rating}</div><div class="ovr-pos">${posRu(p.pos)}</div></div>
+    <div class="photo"><span>${p.icon||'⚽'}</span>${photoImg(p.id)}</div>
+    <div class="name">${p.name}</div>
+    <div class="team">${playerTeam(p)}</div>
+  </div>`).join('');
+
+  grid.querySelectorAll('[data-vgp]').forEach(el => {
+    el.onclick = () => {
+      const pid = el.dataset.vgp;
+      const p = PLAYER_MAP[pid];
+      if(!p) return;
+
+      // нельзя отдать последнего вратаря
+      if(p.pos === 'GK'){
+        const otherGks = (STATE.owned || []).map(id => PLAYER_MAP[id]).filter(x => x && x.pos === 'GK' && x.id !== pid);
+        if(otherGks.length === 0){
+          toast('Нельзя отдать последнего вратаря','error');
+          return;
+        }
+      }
+
+      // нельзя отдать, если у вас останется меньше 5 игроков всего
+      const remainingOwned = (STATE.owned || []).filter(id => id !== pid);
+      if(remainingOwned.length < 5){
+        toast('Нельзя отдать: у вас останется меньше 5 игроков','error');
+        return;
+      }
+
+      if(!STATE.playerTeamOverride) STATE.playerTeamOverride = {};
+      STATE.playerTeamOverride[pid] = 'Арсенал';
+
+      // убираем из своей команды
+      STATE.owned = (STATE.owned || []).filter(x => x !== pid);
+      STATE.starters = STATE.starters.map(x => x === pid ? null : x);
+      STATE.bench = STATE.bench.map(x => x === pid ? null : x);
+      STATE.listedPlayers = (STATE.listedPlayers || []).filter(x => x !== pid);
+      if(STATE.falseNinePlayer === pid) STATE.falseNinePlayer = null;
+
+      addCareerLog(`📤 ${p.name} перешёл в ФК Арсенал`,'gold');
+      toast(`${p.name} перешёл в Арсенал`,'success');
+
+      modal.remove();
+      saveState();
+      renderAll();
+    };
+  });
+
+  modal.querySelector('#vgp-close').onclick = () => modal.remove();
+}
 function vassalTakePlayer(){
   if(!hasVassalArsenal()) return;
   const arsenalPlayers = ALL_PLAYERS.filter(p => playerTeam(p) === 'Арсенал' && !(STATE.owned || []).includes(p.id));
@@ -2342,6 +2411,7 @@ function setupApp(){
   $('qa-squad').onclick = () => { sfxClick(); document.querySelector('.nav-item[data-page="squad"]').click(); };
   $('gp-close').onclick = () => { sfxClick(); $('gameplan-modal').classList.remove('active'); };
     if($('vassal-take-player')) $('vassal-take-player').onclick = () => { sfxClick(); vassalTakePlayer(); };
+  if($('vassal-give-player')) $('vassal-give-player').onclick = () => { sfxClick(); vassalGivePlayer(); };
   if($('vassal-take-money'))  $('vassal-take-money').onclick  = () => { sfxClick(); vassalTakeMoney(); };
   if($('vassal-delete-club')) $('vassal-delete-club').onclick = () => { sfxClick(); vassalDeleteArsenal(); };
   $('btn-retire').onclick = () => { askConfirm('Завершить карьеру?','Все данные будут удалены.','Завершить',()=>{ localStorage.removeItem(SAVE_KEY); location.reload(); }); };
