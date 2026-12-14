@@ -5,6 +5,35 @@
 <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=yes">
 <title>Карьера тренера · DFL</title>
 <style>
+  #season-end-modal .panel{
+  background:linear-gradient(135deg,#1a1030,#0f0820);
+  border:2px solid var(--gold);
+  box-shadow:0 0 80px rgba(255,209,102,.5),var(--shadow);
+  animation:seasonIn .7s cubic-bezier(.2,.8,.2,1);
+}
+@keyframes seasonIn{
+  0%{opacity:0;transform:scale(.5) rotate(-10deg)}
+  60%{opacity:1;transform:scale(1.05) rotate(2deg)}
+  100%{opacity:1;transform:scale(1) rotate(0)}
+}
+.season-end-icon{
+  font-size:6rem;text-align:center;margin-bottom:12px;
+  animation:seasonFloat 2.5s ease-in-out infinite;
+  filter:drop-shadow(0 0 30px rgba(255,209,102,.8));
+}
+@keyframes seasonFloat{
+  0%,100%{transform:translateY(0) rotate(-5deg)}
+  50%{transform:translateY(-12px) rotate(5deg)}
+}
+.season-end-title{
+  font-size:1.6rem;font-weight:900;text-align:center;
+  background:var(--grad-gold);-webkit-background-clip:text;background-clip:text;
+  -webkit-text-fill-color:transparent;letter-spacing:2px;margin-bottom:8px;
+}
+.season-end-sub{
+  font-size:.86rem;color:var(--muted);text-align:center;
+  font-weight:800;margin-bottom:22px;
+}
   .sub-tabs{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap}
 .sub-tab{flex:1;min-width:110px;padding:10px 14px;border-radius:999px;background:var(--panel);border:1px solid var(--line-2);color:var(--muted);font-weight:800;font-size:.8rem;cursor:pointer;font-family:inherit;transition:.2s;text-align:center}
 .sub-tab.active{background:var(--grad);color:#04121c;border-color:transparent}
@@ -438,6 +467,9 @@ body{background:radial-gradient(1200px 800px at 50% -10%,rgba(0,229,255,.08),tra
     <div class="section-title" style="margin-top:16px">🏆 Турнирная таблица</div>
     <div id="league-table" style="background:var(--panel);border:1px solid var(--line-2);border-radius:var(--radius);padding:8px 12px;margin-bottom:16px;overflow-x:auto"></div>
 
+    <div class="section-title">⚽ Бомбардиры</div>
+    <div id="scorers-table" style="background:var(--panel);border:1px solid var(--line-2);border-radius:var(--radius);padding:8px 12px;margin-bottom:16px;overflow-x:auto"></div>
+
     <div class="section-title">📖 Дневник тренера</div>
     <div class="log-box" id="log-box">
       <div class="empty"><div class="empty-icon">📭</div><p>Карьера только начинается...</p></div>
@@ -656,6 +688,15 @@ body{background:radial-gradient(1200px 800px at 50% -10%,rgba(0,229,255,.08),tra
   </div>
 </div>
 
+<div class="overlay" id="season-end-modal">
+  <div class="panel" style="max-width:420px">
+    <div class="season-end-icon" id="season-end-icon">🏆</div>
+    <div class="season-end-title" id="season-end-title">ВЫ ВЫИГРАЛИ ЛИГУ!</div>
+    <div class="season-end-sub" id="season-end-sub">Сезон 1 · 1-е место</div>
+    <button class="btn btn-gold btn-block" id="season-end-btn" style="font-size:1rem;padding:16px">▶ Начать новый сезон</button>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -821,6 +862,10 @@ function logoOf(team){
 const POS_RU = {GK:'ВРТ', DF:'ЗАЩ', MF:'ПЗЩ', FW:'НАП', SUB:'ЗАП'};
 function posRu(pos){ return POS_RU[pos] || pos; }
 function shortName(p){ return p.name.split(' ')[0]; }
+function playerTeam(p){
+  if(!p) return '';
+  return (STATE.playerTeamOverride && STATE.playerTeamOverride[p.id]) || p.team;
+}
 
 function seedFromId(id){ let h=0; for(let i=0;i<id.length;i++){ h=((h<<5)-h)+id.charCodeAt(i); h=h&h; } return Math.abs(h); }
 function genAttrs(p){
@@ -865,7 +910,8 @@ const GAME_PLANS = {
 };
 
 const COACHES = [
-  {id:'lyagushnitsa', name:'Лягушница', icon:'🐸', plan:'false-nine', desc:'Тренер по ложной девятке. Улучшает все бонусы плана.', bonusLabel:'+5% ко всем бонусам «Ложной девятки»', multiplier:1.05, cost:500}
+  {id:'lyagushnitsa', name:'Лягушница', icon:'🐸', plan:'false-nine', desc:'Тренер по ложной девятке. Улучшает все бонусы плана.', bonusLabel:'+5% ко всем бонусам «Ложной девятки»', multiplier:1.05, cost:500},
+  {id:'dyadya_fedya', name:'Дядя Федя', icon:'👨‍🌾', plan:'bey-begi', desc:'Тренер по бей-беги. Улучшает все бонусы плана.', bonusLabel:'+7% ко всем бонусам «Бей-беги»', multiplier:1.07, cost:500}
 ];
 
 const SAVE_KEY = 'dfl_career_v2';
@@ -877,7 +923,7 @@ let PICK_SLOT = null;
 let SELECTED_CLUB = null;
 
 function defaultState(){
-  return {created:false, coachName:'Тренер', clubId:'stars', season:1, day:1, coins:2000, wins:0, draws:0, losses:0, goalsFor:0, goalsAgainst:0, reputation:50, trophies:[], starters:[null,null,null,null,null], bench:[null,null,null], owned:[], calendar:[], history:[], log:[], gamePlan: 'tiki-taka', falseNinePlayer: null, coaches: [], transferOffers: [], league: {}, removedClubs: [], lastVassalTaxDay: 0,clubCalendars: {},listedPlayers: [] };
+  return {created:false, coachName:'Тренер', clubId:'stars', season:1, day:1, coins:2000, wins:0, draws:0, losses:0, goalsFor:0, goalsAgainst:0, reputation:50, trophies:[], starters:[null,null,null,null,null], bench:[null,null,null], owned:[], calendar:[], history:[], log:[], gamePlan: 'tiki-taka', falseNinePlayer: null, coaches: [], transferOffers: [], league: {}, removedClubs: [], lastVassalTaxDay: 0,clubCalendars: {},listedPlayers: [], playerTeamOverride: {}, scorers: {} };
 }
 function saveState(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(STATE)); }catch(e){} }
 function loadState(){ try{ const r = localStorage.getItem(SAVE_KEY); return r ? JSON.parse(r) : null; }catch(e){ return null; } }
@@ -922,13 +968,9 @@ function generateClubCalendar(clubId){
   let idx = 0;
   for(let d=1; d<=30; d++){
     const isMatch = MATCH_DAYS.includes(d);
-    const isBoss = d===15 || d===30;
     let opp = null;
-    if(isMatch){
-      if(isBoss) opp = strongestOpponentFor(clubId);
-      else { opp = shuffled[idx % shuffled.length]; idx++; }
-    }
-    cal.push({day:d, isMatch, isBoss: isBoss&&isMatch, oppId: opp?opp.id:null, oppName: opp?opp.name:null, played:false, result:null, score:null});
+    if(isMatch){ opp = shuffled[idx % shuffled.length]; idx++; }
+    cal.push({day:d, isMatch, isBoss:false, oppId: opp?opp.id:null, oppName: opp?opp.name:null, played:false, result:null, score:null});
   }
   return cal;
 }
@@ -967,7 +1009,7 @@ function doMainAction(){ const m = todayMatch(); if(m) startMatchFlow(m); else n
 function nextDay(){
   if(todayMatch()){ toast('Сегодня матч!','warn'); return; }
   STATE.day++;
-    if(STATE.day > 30){ STATE.season++; STATE.day = 1; generateAllCalendars(); initLeague(); addCareerLog(`🎉 Начался сезон ${STATE.season}`,'gold'); }
+    if(STATE.day > 30){ endSeason(); return; }
 
   if(R(0.15)){
     const events = [
@@ -989,19 +1031,19 @@ function startMatchFlow(calMatch){
   if(myStarters[0].pos !== 'GK'){ toast('На ВРТ должен быть вратарь!','error'); return; }
   const oppPlayers = lineupFor(opp.team);
   const stage = {
-    id: calMatch.isBoss ? 'boss_'+calMatch.day : 'match_'+calMatch.day,
+    id: 'match_'+calMatch.day,
     team: opp.team, name: opp.name,
-    difficulty: calMatch.isBoss ? 'boss' : (opp.repReq >= 60 ? 'hard' : opp.repReq >= 50 ? 'medium' : 'easy'),
-    reward: calMatch.isBoss ? 1500 : 600,
-    isBoss: calMatch.isBoss, players: oppPlayers,
-    intro: {icon: calMatch.isBoss ? '👑' : '⚽', title: calMatch.isBoss ? `🏆 ФИНАЛ: ${opp.name}` : `Матч · ${opp.name}`, text: calMatch.isBoss ? `<em>${opp.name}</em> — финальный матч. Победи и получи трофей!` : `Соперник — <strong>${opp.name}</strong>. Играй и зарабатывай репутацию.`}
+    difficulty: opp.repReq >= 60 ? 'hard' : opp.repReq >= 50 ? 'medium' : 'easy',
+    reward: 75,
+    isBoss: false, players: oppPlayers,
+    intro: {icon:'⚽', title:`Матч · ${opp.name}`, text:`Соперник — <strong>${opp.name}</strong>. Играй и зарабатывай репутацию.`}
   };
   CURRENT_STAGE = stage; CURRENT_CAL = calMatch;
   showStageModal(stage, calMatch);
 }
 
 function lineupFor(team){
-  const roster = ALL_PLAYERS.filter(p => p.team === team && !(STATE.owned || []).includes(p.id));
+  const roster = ALL_PLAYERS.filter(p => playerTeam(p) === team && !(STATE.owned || []).includes(p.id));
   const gk = roster.filter(p=>p.pos==='GK').sort((a,b)=>b.rating-a.rating)[0];
   const mids = roster.filter(p=>p!==gk && (p.pos==='MF'||p.pos==='DF')).sort((a,b)=>b.rating-a.rating);
   const fwds = roster.filter(p=>p!==gk && p.pos==='FW').sort((a,b)=>b.rating-a.rating);
@@ -1082,7 +1124,7 @@ function styleTag(p,group){ const k=styleOf(p,group); return k?` (${PLAYSTYLE_DE
 function pickDefender(D,excl){ const pool=D.team.filter(p=>!(excl&&excl.includes(p))); return wpick(pool.length?pool:D.team,p=>posW(p,{DF:1,MF:.65,FW:.2,GK:0.03})*(1+0.5*sB(p,'guard',1)+0.4*sB(p,'fight',1)+0.3*sB(p,'intuit',1))); }
 function giveYellow(S,p){ S.yellow[p.id]=(S.yellow[p.id]||0)+1; if(S.st[p.id]) S.st[p.id].cards++; addLog('card',`Жёлтая карточка — ${p.name}${S.yellow[p.id]>1?' (уже вторая!)':''}`,'🟨'); }
 function updateScore(){ MS.hs=MS.H.goals; MS.as=MS.A.goals; const el = $('match-score'); if(el) el.textContent=`${MS.hs}:${MS.as}`; }
-function scoreGoal(A,sh,txt,icon,assist){ A.goals++; updateScore(); MS.goals.push({min:MS.min,name:sh.name,side:A.key}); if(A.st[sh.id]) A.st[sh.id].goals++; if(assist && A.st[assist.id]) A.st[assist.id].assists++; const home=A.key==='home'; addLog(home?'goal-home':'goal-away', `⚽ ГОЛ! ${txt}${assist?` Ассист: ${assist.name}.`:''}`, icon||'⚽'); sfxGoal(); }
+function scoreGoal(A,sh,txt,icon,assist){ A.goals++; updateScore(); MS.goals.push({min:MS.min,name:sh.name,side:A.key,id:sh.id}); if(A.st[sh.id]) A.st[sh.id].goals++; if(assist && A.st[assist.id]) A.st[assist.id].assists++; const home=A.key==='home'; addLog(home?'goal-home':'goal-away', `⚽ ГОЛ! ${txt}${assist?` Ассист: ${assist.name}.`:''}`, icon||'⚽'); sfxGoal(); }
 
 const MISS_TXT=['мимо ворот','выше ворот','чуть левее штанги','чуть правее штанги','в защитника'];
 function saveText(gk,o){ if(!gk) return {t:'полевой игрок в воротах отбил мяч',i:'🛡️'}; const far=styleOf(gk,'reach'), ref=styleOf(gk,'reflex'), rsh=styleOf(gk,'rush'); if((o.kind==='long'||o.kind==='free')&&far&&R(0.75)) return {t:`${gk.name} дотянулся до мяча и отразил дальний удар (Широкий Охват)`,i:psImg(far,'log')||psIcon(far)}; if((o.kind==='breakaway'||o.kind==='close')&&rsh&&R(0.7)) return {t:`${gk.name} вовремя вышел из ворот и забрал мяч (Выход вратаря)`,i:psImg(rsh,'log')||psIcon(rsh)}; if(ref&&R(0.55)) return {t:`${gk.name} отбил мяч далеко в сторону (Отражение)`,i:psImg(ref,'log')||psIcon(ref)}; return {t:`Сейв! ${gk.name} забирает мяч`,i:'🧤'}; }
@@ -1334,19 +1376,23 @@ function endMatch(){
   const result = hs>as ? 'win' : hs<as ? 'loss' : 'draw';
   const resultText = result==='win'?'🏆 ПОБЕДА':result==='loss'?'❌ Поражение':'🤝 Ничья';
   const stage = MS.stage; const bonus = MS.bonus;
-  let baseReward; if(result==='win') baseReward = stage.reward; else if(result==='draw') baseReward = Math.round(stage.reward*0.5); else baseReward = Math.round(stage.reward*0.2);
-  const goalBonus = hs * bonus.rewardPerGoal; const total = baseReward + goalBonus + CLUB_MATCH_INCOME; STATE.coins += total;
-  if(result==='win'){ sfxFanfare(); STATE.wins++; STATE.reputation = cl(STATE.reputation + 3, 0, 100); if(stage.isBoss){ STATE.trophies.push({name: stage.name + ' — Кубок', season: STATE.season, day: STATE.day}); STATE.reputation = cl(STATE.reputation + 5, 0, 100); } }
+  const total = result==='win' ? 75 : result==='draw' ? 25 : 10;
+  STATE.coins += total;
+  if(result==='win'){ sfxFanfare(); STATE.wins++; STATE.reputation = cl(STATE.reputation + 3, 0, 100); }
   
   else if(result==='loss'){ STATE.losses++; STATE.reputation = Math.max(0, STATE.reputation - 2); }
   else { STATE.draws++; }
   if(result!=='win') sfxWhistle();
   STATE.goalsFor += hs; STATE.goalsAgainst += as;
   STATE.history.unshift({stageName: stage.name, homeScore: hs, awayScore: as, result, reward: total, date: new Date().toISOString()});
+  if(MS.goals && MS.goals.length){
+    if(!STATE.scorers) STATE.scorers = {};
+    MS.goals.forEach(g => { if(g.id) STATE.scorers[g.id] = (STATE.scorers[g.id]||0)+1; });
+  }
   if(STATE.history.length > 50) STATE.history = STATE.history.slice(0,50);
     if(CURRENT_CAL){ CURRENT_CAL.played = true; CURRENT_CAL.result = result; CURRENT_CAL.score = `${hs}:${as}`; if(CURRENT_CAL.oppId) updateLeagueAfterMatch(result, hs, as, CURRENT_CAL.oppId); }
   const scorers = MS.goals.length ? `<div style="font-size:.74rem;color:var(--muted);margin:-4px 0 12px">${MS.goals.map(g=>`${g.min}' ${g.side==='home'?'🟢':'🔴'} ${g.name}`).join(' · ')}</div>` : '';
-  $('result-container').innerHTML = `<div class="result-box ${result}"><div class="result-title">${resultText}</div><div class="result-score">${hs} : ${as}</div>${scorers}<div class="result-rewards"><div class="result-rw">💰 ${baseReward}</div><div class="result-rw">⚽ ${hs} × ${bonus.rewardPerGoal} = ${goalBonus}</div><div class="result-rw gold">💎 +${total}</div>${stage.isBoss && result==='win' ? '<div class="result-rw gold">🏆 ТРОФЕЙ!</div>' : ''}</div></div>${renderRatings()}<div style="text-align:center;margin-top:12px;font-weight:800;color:var(--muted);font-size:.8rem">${result==='win' ? 'Отличная игра!' : result==='draw' ? 'Ничья — попробуй в следующий раз.' : 'Усиль состав и возвращайся.'}</div>`;
+  $('result-container').innerHTML = `<div class="result-box ${result}"><div class="result-title">${resultText}</div><div class="result-score">${hs} : ${as}</div>${scorers}<div class="result-rewards"><div class="result-rw gold">💰 +${total}</div>.</div></div>${renderRatings()}<div style="text-align:center;margin-top:12px;font-weight:800;color:var(--muted);font-size:.8rem">${result==='win' ? 'Отличная игра!' : result==='draw' ? 'Ничья — попробуй в следующий раз.' : 'Усиль состав и возвращайся.'}</div>`;
   $('btn-match-close').style.display = 'block';
   $('btn-match-close').onclick = () => { $('match-modal').classList.remove('active'); MS = null; saveState(); renderAll(); };
 }
@@ -1383,6 +1429,111 @@ function renderRatings(){
 }
 
 /* ============ RENDER ============ */
+function clubIntelligence(clubId, player){
+  const club = CLUBS.find(c => c.id === clubId);
+  if(!club) return { ok:false, reason:'Клуб не найден', extraMultiplier:0 };
+
+  const roster = ALL_PLAYERS.filter(p => playerTeam(p) === club.team && !(STATE.owned || []).includes(p.id));
+  const others = roster.filter(p => p.id !== player.id);
+
+ 
+  if(others.length < 3){
+    return { ok:false, reason:`Клуб не может продать: останется всего ${others.length} игрок(ов) — не хватит на состав`, extraMultiplier:0 };
+  }
+
+ 
+  if(player.pos === 'GK'){
+    const otherGk = others.filter(p => p.pos === 'GK');
+    if(otherGk.length === 0){
+      return { ok:false, reason:'Клуб не может продать последнего вратаря', extraMultiplier:0 };
+    }
+  }
+
+  const allSorted = [...roster].sort((a,b) => b.rating - a.rating);
+
+  
+  if(allSorted[0] && allSorted[0].id === player.id){
+    return { ok:true, extraMultiplier:1.6, reason:'Ключевой игрок команды — клуб просит больше' };
+  }
+
+  
+  if(R(0.2)){
+    return { ok:false, reason:'Клуб не заинтересован в продаже этого игрока' };
+  }
+
+  
+  if(allSorted.slice(0,3).some(p => p.id === player.id)){
+    return { ok:true, extraMultiplier:1.25, reason:'Игрок основы — клуб хочет больше' };
+  }
+
+  return { ok:true, extraMultiplier:1.0, reason:'' };
+}
+function endSeason(){
+  if(!STATE.league) initLeague();
+  const sorted = activeClubs().map(c => {
+    const r = STATE.league[c.id] || {p:0,w:0,d:0,l:0,gf:0,ga:0,pts:0};
+    return { club: c, ...r, gd: (r.gf||0)-(r.ga||0) };
+  }).sort((a,b) => { if(b.pts!==a.pts) return b.pts-a.pts; if(b.gd!==a.gd) return b.gd-a.gd; return b.gf-a.gf; });
+  const myPlace = sorted.findIndex(r => r.club.id === STATE.clubId) + 1;
+  const won = myPlace === 1;
+  if(won){
+    STATE.trophies.push({name: 'Чемпион сезона ' + STATE.season, season: STATE.season, day: 30});
+    STATE.reputation = cl(STATE.reputation + 10, 0, 100);
+    addCareerLog(`🏆 Вы выиграли лигу в сезоне ${STATE.season}!`, 'gold');
+  } else {
+    addCareerLog(`📊 Сезон ${STATE.season} завершён. Ваше место: ${myPlace}`, '');
+  }
+  saveState();
+  showSeasonEndModal(won, myPlace);
+}
+function showSeasonEndModal(won, place){
+  const modal = $('season-end-modal');
+  $('season-end-icon').textContent = won ? '🏆' : '📊';
+  $('season-end-title').textContent = won ? 'ВЫ ВЫИГРАЛИ ЛИГУ!' : 'Сезон завершён';
+  $('season-end-sub').textContent = won ? `Сезон ${STATE.season} · 1-е место` : `Ваше место: ${place}`;
+  modal.classList.add('active');
+  if(won) sfxFanfare();
+  $('season-end-btn').onclick = () => {
+    sfxClick();
+    modal.classList.remove('active');
+    startNewSeason();
+  };
+}
+function startNewSeason(){
+  STATE.season++;
+  STATE.day = 1;
+  STATE.scorers = {};
+  generateAllCalendars();
+  initLeague();
+  addCareerLog(`🎉 Начался сезон ${STATE.season}`, 'gold');
+  saveState();
+  renderAll();
+}
+function renderScorersTable(){
+  const el = $('scorers-table');
+  if(!el) return;
+  if(!STATE.scorers) STATE.scorers = {};
+  const rows = Object.entries(STATE.scorers)
+    .map(([id, goals]) => ({ p: PLAYER_MAP[id], goals }))
+    .filter(x => x.p)
+    .sort((a,b) => b.goals - a.goals)
+    .slice(0, 10);
+  if(!rows.length){ el.innerHTML = '<div class="empty"><div class="empty-icon">⚽</div><p>Пока никто не забивал</p></div>'; return; }
+  el.innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:.78rem">
+    <thead><tr style="color:var(--muted);font-size:.66rem;text-transform:uppercase;letter-spacing:1px">
+      <th style="text-align:left;padding:6px 4px">#</th>
+      <th style="text-align:left;padding:6px 4px">Игрок</th>
+      <th style="text-align:left;padding:6px 4px">Клуб</th>
+      <th style="text-align:center;padding:6px 4px">⚽</th>
+    </tr></thead>
+    <tbody>${rows.map((r, i) => `<tr style="border-top:1px solid var(--line)">
+      <td style="padding:8px 4px">${i+1}</td>
+      <td style="padding:8px 4px">${escapeHtml(r.p.name)}</td>
+      <td style="padding:8px 4px;color:var(--muted)">${escapeHtml(playerTeam(r.p))}</td>
+      <td style="padding:8px 4px;text-align:center;color:var(--gold);font-weight:900">${r.goals}</td>
+    </tr>`).join('')}</tbody>
+  </table>`;
+}
 function renderAll(){ renderTop(); renderDashboard(); renderSquad(); renderCalendar(); renderClubs(); renderCollection(); renderHistory(); renderTransfers(); }
 function renderTop(){ $('coin-count').textContent = STATE.coins; $('day-count').textContent = STATE.day; $('season-count').textContent = STATE.season; }
 function renderDashboard(){
@@ -1391,10 +1542,11 @@ function renderDashboard(){
   $('hero-club').textContent = club ? `${club.name} · ${club.tier}` : 'Без клуба';
   $('stat-ovr').textContent = teamOvr(); $('stat-wins').textContent = STATE.wins; $('stat-draws').textContent = STATE.draws; $('stat-losses').textContent = STATE.losses; $('stat-rep').textContent = STATE.reputation; $('stat-trophies').textContent = STATE.trophies.length;
   const today = todayMatch(); const next = nextMatch(); const main = $('main-action');
-  if(today){ main.className = 'main-action match'; main.innerHTML = `<div class="mi-icon">⚽</div><div class="mi-title">МАТЧ</div><div class="mi-desc">День ${today.day} · ${today.oppName}${today.isBoss?' 🏆':''}</div>`; }
+  if(today){ main.className = 'main-action match'; main.innerHTML = `<div class="mi-icon">⚽</div><div class="mi-title">МАТЧ</div><div class="mi-desc">День ${today.day} · ${today.oppName}</div>`; }
   else { main.className = 'main-action'; main.innerHTML = `<div class="mi-icon">🌅</div><div class="mi-title">Следующий день</div><div class="mi-desc">${next?`Следующий матч: день ${next.day} · ${next.oppName}`:'Матчей больше нет'}</div>`; }
   main.onclick = () => { sfxClick(); doMainAction(); };
   renderLeagueTable();
+  renderScorersTable();
   const box = $('log-box');
   if(!STATE.log.length){ box.innerHTML = '<div class="empty"><div class="empty-icon">📭</div><p>Карьера только начинается...</p></div>'; }
   else { box.innerHTML = STATE.log.slice(-15).reverse().map(l=>`<div class="log-item ${l.type||''}"><div class="log-day">Сезон ${l.season||STATE.season} · День ${l.day}</div>${escapeHtml(l.text)}</div>`).join(''); }
@@ -1412,7 +1564,7 @@ function renderSquad(){
 }
 function renderCalendar(){
   const list = $('cal-list');
-  list.innerHTML = STATE.calendar.map(m=>{ let cls = '', status = ''; if(m.played){ cls = 'done'; const r = m.result==='win'?'✅':m.result==='loss'?'❌':'🤝'; status = `<span class="cal-status ok">${r} ${m.score||''}</span>`; } else if(m.day === STATE.day && m.isMatch){ cls = 'current' + (m.isBoss?' boss':''); status = '<span class="cal-status play">Играть</span>'; } else if(m.isMatch){ cls = 'locked' + (m.isBoss?' boss':''); status = '<span class="cal-status lock">Закрыто</span>'; } else { cls = 'locked'; status = '<span class="cal-status lock">—</span>'; } return `<div class="cal-item ${cls}" data-day="${m.day}"><div class="cal-num">${m.day}</div><div><div class="cal-name">${m.isMatch?(m.isBoss?'🏆 ':'')+(m.oppName||'Матч'):'Отдых'}</div><div class="cal-sub">День ${m.day} · Сезон ${STATE.season}</div></div>${status}</div>`; }).join('');
+  list.innerHTML = STATE.calendar.map(m=>{ let cls = '', status = ''; if(m.played){ cls = 'done'; const r = m.result==='win'?'✅':m.result==='loss'?'❌':'🤝'; status = `<span class="cal-status ok">${r} ${m.score||''}</span>`; } else if(m.day === STATE.day && m.isMatch){ cls = 'current'; status = '<span class="cal-status play">Играть</span>'; } else if(m.isMatch){ cls = 'locked'; status = '<span class="cal-status lock">Закрыто</span>'; } else { cls = 'locked'; status = '<span class="cal-status lock">—</span>'; } return `<div class="cal-item ${cls}" data-day="${m.day}"><div class="cal-num">${m.day}</div><div><div class="cal-name">${m.isMatch?(m.oppName||'Матч'):'Отдых'}</div><div class="cal-sub">День ${m.day} · Сезон ${STATE.season}</div></div>${status}</div>`; }).join('');
   list.querySelectorAll('.cal-item.current').forEach(c=>{ c.onclick = () => { const m = todayMatch(); if(m) startMatchFlow(m); }; });
 }
 function renderClubs(){
@@ -1629,7 +1781,7 @@ function getTransferClubs(){ return activeClubs().filter(c => c.id !== STATE.clu
 function getTransferPlayers(clubId){
   const club = CLUBS.find(c => c.id === clubId);
   if(!club) return [];
-  return ALL_PLAYERS.filter(p => p.team === club.team);
+  return ALL_PLAYERS.filter(p => playerTeam(p) === club.team);
 }
 
 function renderTransfers(){
@@ -1638,7 +1790,7 @@ function renderTransfers(){
 
   const clubs = getTransferClubs();
   grid.innerHTML = clubs.map(c => {
-    const roster = ALL_PLAYERS.filter(p => p.team === c.team);
+    const roster = ALL_PLAYERS.filter(p => playerTeam(p) === c.team);
     const avg = roster.length ? Math.round(roster.reduce((a,p)=>a+p.rating,0)/roster.length) : 0;
     return `<div class="club-card" data-tc="${c.id}">
       <div class="club-name" style="color:${c.color}">${c.name}</div>
@@ -1696,8 +1848,20 @@ function renderTransferPlayers(clubId){
 function openTransferOfferModal(pid){
   const p = PLAYER_MAP[pid];
   if(!p) return;
-  const ask = askingPrice(p);
+
+  const teamName = playerTeam(p);
+  const club = CLUBS.find(c => c.team === teamName);
+  const intel = club ? clubIntelligence(club.id, p) : { ok:true, extraMultiplier:1.0, reason:'' };
+
+  if(!intel.ok){
+    toast('🚫 ' + intel.reason, 'warn');
+    return;
+  }
+
   const value = transferValue(p);
+  const baseAsk = askingPrice(p);
+  const ask = Math.round((baseAsk * intel.extraMultiplier) / 50) * 50;
+
   const modal = document.createElement('div');
   modal.className = 'overlay active';
   modal.style.zIndex = '3000';
@@ -1709,6 +1873,7 @@ function openTransferOfferModal(pid){
         <div style="font-size:1.1rem;font-weight:900;margin-top:4px">${p.name}</div>
         <div style="font-size:.8rem;color:var(--muted);margin-top:4px">${posRu(p.pos)} · ⭐${p.rating} · ${p.team}</div>
       </div>
+      ${intel.reason ? `<div style="font-size:.72rem;color:var(--gold);background:rgba(255,209,102,.1);border:1px solid rgba(255,209,102,.3);border-radius:8px;padding:8px 10px;margin-bottom:10px;font-weight:800;text-align:center">💬 ${intel.reason}</div>` : ''}
       <div style="background:var(--bg-2);border-radius:12px;padding:12px;margin-bottom:14px">
         <div style="display:flex;justify-content:space-between;font-size:.8rem;margin-bottom:6px"><span style="color:var(--muted)">Оценочная стоимость</span><span style="font-weight:900">💰 ${value}</span></div>
         <div style="display:flex;justify-content:space-between;font-size:.8rem"><span style="color:var(--muted)">Запрашиваемая цена</span><span style="font-weight:900;color:var(--gold)">💰 ${ask}</span></div>
@@ -1737,12 +1902,12 @@ function openTransferOfferModal(pid){
     const offer = parseInt(modal.querySelector('#tof-amount').value) || 0;
     if(offer < 50){ toast('Минимум 50 💰','error'); return; }
     if(offer > STATE.coins){ toast('Недостаточно монет','error'); return; }
-    submitTransferOffer(p, offer, modal);
+    submitTransferOffer(p, offer, modal, ask);
   };
 }
 
-function submitTransferOffer(player, offer, modal){
-  const ask = askingPrice(player);
+function submitTransferOffer(player, offer, modal, askOverride){
+  const ask = askOverride || askingPrice(player);
   let ok = false, msg = '';
   if(offer >= ask){
     ok = true; msg = 'Клуб принял предложение!';
@@ -1783,14 +1948,14 @@ function generateTransferOffers(){
   if(!STATE.transferOffers) STATE.transferOffers = [];
   STATE.transferOffers = STATE.transferOffers.filter(o => o.expiresDay >= STATE.day);
 
-  // === 1. Офферы по игрокам, выставленным на продажу (высокий шанс) ===
+  
   (STATE.listedPlayers || []).forEach(pid => {
     if(!(STATE.owned || []).includes(pid)) return;
     const p = PLAYER_MAP[pid];
     if(!p) return;
-    // по этому игроку уже есть активный оффер — пропускаем
+   
     if(STATE.transferOffers.some(o => o.playerId === pid)) return;
-    if(!R(0.75)) return; // 75% в день
+    if(!R(0.4)) return; 
     const otherClubs = activeClubs().filter(c => c.id !== STATE.clubId);
     if(!otherClubs.length) return;
     const fromClub = rnd(otherClubs);
@@ -1809,10 +1974,10 @@ function generateTransferOffers(){
     addCareerLog(`📨 ${fromClub.name} предлагает ${offerPrice} 💰 за ${p.name}`,'gold');
   });
 
-  // === 2. Обычные случайные офферы (не больше 3 активных, кроме "forListed") ===
+
   const regularOffers = STATE.transferOffers.filter(o => !o.forListed);
-  if(regularOffers.length >= 3) return;
-  if(!R(0.35)) return;
+  if(regularOffers.length >= 2) return;
+  if(!R(0.15)) return; 
 
   const pool = (STATE.owned || []).map(id => PLAYER_MAP[id]).filter(Boolean)
     .filter(p => !(STATE.listedPlayers || []).includes(p.id)); // исключаем тех, кто уже на продаже
@@ -1904,14 +2069,17 @@ function acceptTransferOffer(offerId){
   const fromClub = CLUBS.find(c => c.id === o.clubId);
   if(!target || !fromClub) return;
 
+  if(!STATE.playerTeamOverride) STATE.playerTeamOverride = {};
   if(o.type === 'buy'){
     removePlayerFromClub(o.playerId);
+    STATE.playerTeamOverride[o.playerId] = fromClub.team;
     STATE.coins += o.offerPrice;
     addCareerLog(`💸 ${fromClub.name} купил ${target.name} за ${o.offerPrice} 💰`, 'gold');
   } else {
     const exPlayer = PLAYER_MAP[o.exchangePlayerId];
     if(!exPlayer) return;
     removePlayerFromClub(o.playerId);
+    STATE.playerTeamOverride[o.playerId] = fromClub.team;
     addPlayerToClub(o.exchangePlayerId);
     STATE.coins += o.exchangePrice;
     addCareerLog(`🔄 Обмен с ${fromClub.name}: ${target.name} → ${exPlayer.name} + ${o.exchangePrice} 💰`, 'gold');
@@ -1984,7 +2152,7 @@ function vassalTakeMoney(){
 
 function vassalTakePlayer(){
   if(!hasVassalArsenal()) return;
-  const arsenalPlayers = ALL_PLAYERS.filter(p => p.team === 'Арсенал' && !(STATE.owned || []).includes(p.id));
+  const arsenalPlayers = ALL_PLAYERS.filter(p => playerTeam(p) === 'Арсенал' && !(STATE.owned || []).includes(p.id));
   if(!arsenalPlayers.length){ toast('У Арсенала не осталось игроков','warn'); return; }
   const modal = document.createElement('div');
   modal.className = 'overlay active';
@@ -2010,7 +2178,7 @@ function vassalTakePlayer(){
       const p = PLAYER_MAP[pid];
       if(!p) return;
       addPlayerToClub(pid);
-      const remaining = ALL_PLAYERS.filter(x => x.team === 'Арсенал' && !(STATE.owned || []).includes(x.id)).length;
+      const remaining = ALL_PLAYERS.filter(x => playerTeam(x) === 'Арсенал' && !(STATE.owned || []).includes(x.id)).length;
       addCareerLog(`👑 Из Арсенала перешёл ${p.name}`,'gold');
       if(remaining === 0){
         disbandArsenal('не осталось игроков');
@@ -2030,7 +2198,7 @@ function vassalDeleteArsenal(){
   askConfirm('Расформировать ФК Арсенал?',
     'Клуб исчезнет из лиги.\nВсе их игроки перейдут к вам бесплатно.\n\nЭто действие нельзя отменить.',
     'Расформировать', () => {
-      const arsenalPlayers = ALL_PLAYERS.filter(p => p.team === 'Арсенал' && !(STATE.owned || []).includes(p.id));
+      const arsenalPlayers = ALL_PLAYERS.filter(p => playerTeam(p) === 'Арсенал' && !(STATE.owned || []).includes(p.id));
       let count = 0;
       arsenalPlayers.forEach(p => { addPlayerToClub(p.id); count++; });
       disbandArsenal('по приказу президента');
@@ -2046,7 +2214,7 @@ function initLeague(){
   });
 }
 function avgClubRating(club){
-  const roster = ALL_PLAYERS.filter(p => p.team === club.team && !(STATE.owned || []).includes(p.id));
+  const roster = ALL_PLAYERS.filter(p => playerTeam(p) === club.team && !(STATE.owned || []).includes(p.id));
   if(!roster.length) return 70;
   return roster.reduce((a,p) => a + p.rating, 0) / roster.length;
 }
@@ -2064,6 +2232,16 @@ function applySimulatedResult(clubId, gf, ga){
   else if(gf < ga){ row.l++; }
   else { row.d++; row.pts += 1; }
 }
+function addSimulatedScorers(team, count){
+  if(!count) return;
+  const roster = ALL_PLAYERS.filter(p => playerTeam(p) === team && p.pos !== 'GK');
+  if(!roster.length) return;
+  if(!STATE.scorers) STATE.scorers = {};
+  for(let i=0;i<count;i++){
+    const p = roster[Math.floor(Math.random()*roster.length)];
+    STATE.scorers[p.id] = (STATE.scorers[p.id]||0)+1;
+  }
+}
 function simulateOtherMatches(myOppId){
   if(!STATE.league) initLeague();
   const others = activeClubs().filter(c => c.id !== STATE.clubId && c.id !== myOppId);
@@ -2077,14 +2255,16 @@ function simulateOtherMatches(myOppId){
     const gB = poissonRandom(lambdaB);
     applySimulatedResult(a.id, gA, gB);
     applySimulatedResult(b.id, gB, gA);
+    addSimulatedScorers(a.team, gA);
+    addSimulatedScorers(b.team, gB);
   }
-  // если нечётное число — последний клуб играет «внутренний» матч
   if(pool.length % 2 === 1){
     const last = pool[pool.length - 1];
     const avgL = avgClubRating(last);
     const gL = poissonRandom(1.3 * (avgL / 75) * 1.2);
     const gOpp = poissonRandom(1.3 * (75 / Math.max(50, avgL)) * 1.2);
     applySimulatedResult(last.id, gL, gOpp);
+    addSimulatedScorers(last.team, gL);
   }
 }
 function updateLeagueAfterMatch(result, hs, as, oppId){
@@ -2188,7 +2368,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
         if(!STATE.gamePlan) STATE.gamePlan = 'tiki-taka';
     if(!STATE.coaches) STATE.coaches = [];
     if(!STATE.transferOffers) STATE.transferOffers = [];
-    if(!STATE.removedClubs) STATE.removedClubs = []; if(typeof STATE.lastVassalTaxDay !== 'number') STATE.lastVassalTaxDay = 0; if(!STATE.listedPlayers) STATE.listedPlayers = [];
+    if(!STATE.removedClubs) STATE.removedClubs = []; if(typeof STATE.lastVassalTaxDay !== 'number') STATE.lastVassalTaxDay = 0; if(!STATE.listedPlayers) STATE.listedPlayers = []; if(!STATE.playerTeamOverride) STATE.playerTeamOverride = {}; if(!STATE.scorers) STATE.scorers = {};
     if(!STATE.clubCalendars || !STATE.clubCalendars[STATE.clubId]){
       STATE.clubCalendars = {};
       activeClubs().forEach(c => {
