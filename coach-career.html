@@ -932,7 +932,7 @@ function currentClub(){ return CLUBS.find(c=>c.id===STATE.clubId); }
 function generateStartingSquad(clubId){
   const club = CLUBS.find(c=>c.id===clubId);
   const team = club.team;
-  const clubPlayers = ALL_PLAYERS.filter(p=>p.team===team);
+  const clubPlayers = ALL_PLAYERS.filter(p=>playerTeam(p)===team);
   let gk = clubPlayers.find(p=>p.pos==='GK');
   if(!gk){
     gk = {id:'gen_gk_'+Date.now()+Math.random().toString(36).slice(2,5), name:'Новый вратарь', pos:'GK', rating:65, team, icon:'🧤', playstyles:[], playstyleColors:{}};
@@ -1392,7 +1392,7 @@ function endMatch(){
   if(STATE.history.length > 50) STATE.history = STATE.history.slice(0,50);
     if(CURRENT_CAL){ CURRENT_CAL.played = true; CURRENT_CAL.result = result; CURRENT_CAL.score = `${hs}:${as}`; if(CURRENT_CAL.oppId) updateLeagueAfterMatch(result, hs, as, CURRENT_CAL.oppId); }
   const scorers = MS.goals.length ? `<div style="font-size:.74rem;color:var(--muted);margin:-4px 0 12px">${MS.goals.map(g=>`${g.min}' ${g.side==='home'?'🟢':'🔴'} ${g.name}`).join(' · ')}</div>` : '';
-  $('result-container').innerHTML = `<div class="result-box ${result}"><div class="result-title">${resultText}</div><div class="result-score">${hs} : ${as}</div>${scorers}<div class="result-rewards"><div class="result-rw gold">💰 +${total}</div>.</div></div>${renderRatings()}<div style="text-align:center;margin-top:12px;font-weight:800;color:var(--muted);font-size:.8rem">${result==='win' ? 'Отличная игра!' : result==='draw' ? 'Ничья — попробуй в следующий раз.' : 'Усиль состав и возвращайся.'}</div>`;
+  $('result-container').innerHTML = `<div class="result-box ${result}"><div class="result-title">${resultText}</div><div class="result-score">${hs} : ${as}</div>${scorers}<div class="result-rewards"><div class="result-rw gold">💰 +${total}</div></div></div>${renderRatings()}<div style="text-align:center;margin-top:12px;font-weight:800;color:var(--muted);font-size:.8rem">${result==='win' ? 'Отличная игра!' : result==='draw' ? 'Ничья — попробуй в следующий раз.' : 'Усиль состав и возвращайся.'}</div>`;
   $('btn-match-close').style.display = 'block';
   $('btn-match-close').onclick = () => { $('match-modal').classList.remove('active'); MS = null; saveState(); renderAll(); };
 }
