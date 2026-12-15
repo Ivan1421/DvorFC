@@ -6,6 +6,73 @@
 <title>DFL Ultimate — Кампания</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
+  /* ============ DFL INTRO ============ */
+#dfl-intro{
+  position:fixed;inset:0;z-index:100000;
+  background:
+    radial-gradient(1200px 800px at 50% -10%,rgba(0,229,255,.08),transparent 60%),
+    radial-gradient(900px 600px at 100% 100%,rgba(168,85,247,.08),transparent 60%),
+    var(--bg);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  overflow:hidden;pointer-events:none;
+  animation:dflIntroHide 1.2s ease-in-out 5.8s forwards;
+}
+@keyframes dflIntroHide{
+  0%{opacity:1}
+  90%{opacity:0}
+  100%{opacity:0;visibility:hidden}
+}
+.dfl-letters{
+  display:flex;align-items:center;justify-content:center;
+  gap:2.5rem;position:relative;z-index:3;
+  animation:dflLettersConnect .55s cubic-bezier(.85,0,.15,1) 2.3s forwards;
+}
+@keyframes dflLettersConnect{
+  0%{gap:2.5rem}
+  100%{gap:.35rem}
+}
+.dfl-letter{
+  font-size:9rem;font-weight:900;line-height:.9;
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;
+  letter-spacing:-.04em;
+  color:var(--text);
+  opacity:0;transform:translateY(-60px);
+  will-change:transform,opacity;
+}
+#dfl-d{color:#a855f7;animation:dflDropIn .5s cubic-bezier(.2,.9,.3,1.3) .2s forwards}
+#dfl-f{color:#3b82f6;animation:dflDropIn .5s cubic-bezier(.2,.9,.3,1.3) .9s forwards}
+#dfl-l{color:#22c55e;animation:dflDropIn .5s cubic-bezier(.2,.9,.3,1.3) 1.6s forwards}
+@keyframes dflDropIn{
+  0%{opacity:0;transform:translateY(-60px)}
+  70%{opacity:1;transform:translateY(4px)}
+  100%{opacity:1;transform:translateY(0)}
+}
+.dfl-ultimate{
+  font-size:.9rem;font-weight:700;letter-spacing:.5em;
+  color:var(--gold);text-transform:lowercase;
+  margin-top:1.6rem;opacity:0;
+  position:relative;z-index:3;
+  animation:dflUltShow .7s cubic-bezier(.2,.9,.3,1) 3.1s forwards;
+}
+@keyframes dflUltShow{
+  0%{opacity:0;letter-spacing:.5em;transform:translateY(6px)}
+  100%{opacity:1;letter-spacing:.9em;transform:translateY(0)}
+}
+.dfl-curtain{
+  position:absolute;top:0;bottom:0;width:51%;
+  background:var(--bg);
+  border-color:var(--line);
+  z-index:2;
+  transition:transform 1.1s cubic-bezier(.7,0,.3,1);
+}
+.dfl-curtain-l{left:0;transform:translateX(0)}
+.dfl-curtain-r{right:0;transform:translateX(0)}
+#dfl-intro.open .dfl-curtain-l{transform:translateX(-101%)}
+#dfl-intro.open .dfl-curtain-r{transform:translateX(101%)}
+@media (max-width: 560px){
+  .dfl-letter{font-size:5.5rem;-webkit-text-stroke:1.5px var(--cyan)}
+  .dfl-ultimate{font-size:.78rem;letter-spacing:.4em}
+}
 /* ============================================================
    MOBILE FIX — адаптация под телефон после Истоков и opp-карточек
    ============================================================ */
@@ -1548,6 +1615,18 @@ body{
 </head>
 <body>
 
+<!-- DFL INTRO -->
+<div id="dfl-intro">
+  <div class="dfl-letters" id="dfl-letters">
+    <span class="dfl-letter" id="dfl-d">D</span>
+    <span class="dfl-letter" id="dfl-f">F</span>
+    <span class="dfl-letter" id="dfl-l">L</span>
+  </div>
+  <div class="dfl-ultimate" id="dfl-ultimate">ultimate</div>
+  <div class="dfl-curtain dfl-curtain-l" id="dfl-curtain-l"></div>
+  <div class="dfl-curtain dfl-curtain-r" id="dfl-curtain-r"></div>
+</div>
+
 <!-- PRELOADER -->
 <div id="preloader">
   <div class="pl-ball"></div>
@@ -1598,16 +1677,16 @@ body{
   <!-- Режимы снизу -->
   <div class="mode-grid">
     
-    <!-- Карточка 1: DFL Ultimate -->
-    <div class="mode-card manager" data-mode="manager">
-      <div class="mode-img-frame">
-        <img src="db8aff34-8c7c-46cc-9b81-8f806229ebe1-no-bg-preview (carve.photos).png" alt="Карьера игрока">
-      </div>
-      <div class="mode-title">DFL Ultimate</div>
-      <div class="mode-desc">Кампания · Коллекция · Матчи с друзьями</div>
-    </div>
-    
 
+    
+    <!-- Карточка 2: Карьера игрока -->
+    <div class="mode-card player" data-mode="player">
+      <div class="mode-img-frame">
+        <img src="49ec8903-a22f-4259-a242-9abc93bd0a42-no-bg-preview (carve.photos).png" alt="Карьера игрока">
+      </div>
+      <div class="mode-title">Карьера игрока</div>
+      <div class="mode-desc">Стань звездой футбола: тренировки, матчи, трансферы</div>
+    </div>
     
     <!-- Карточка 3: Карьера тренера -->
     <div class="mode-card coach" data-mode="coach">
@@ -7004,8 +7083,23 @@ document.addEventListener('DOMContentLoaded',()=>{
   }
   $('btn-guest-1').onclick=()=>{ sfxClick(); CURRENT_USER=null; startApp(); };
   $('btn-guest-2').onclick=()=>{ sfxClick(); CURRENT_USER=null; startApp(); };
-  setTimeout(()=>{ const pre=$('preloader'); pre.classList.add('hidden'); setTimeout(()=>pre.remove(),600); },700);
+
+const _pre = $('preloader');
+if(_pre){ _pre.classList.add('hidden'); _pre.style.display = 'none'; }
   $('login-screen').classList.add('active');
+
+  // === DFL INTRO ===
+  const _intro = $('dfl-intro');
+  if(_intro){
+
+    setTimeout(() => {
+      _intro.classList.add('open');
+    }, 4200);
+   
+    setTimeout(() => {
+      if(_intro.parentNode) _intro.parentNode.removeChild(_intro);
+    }, 6200);
+  }
 });
 $('btn-mode-back').onclick = () => {
   sfxClick();
