@@ -861,7 +861,11 @@ function logoOf(team){
   return LOGOS[team] || '';
 }
 const POS_RU = {GK:'ВРТ', DF:'ЗАЩ', MF:'ПЗЩ', FW:'НАП', SUB:'ЗАП'};
-function posRu(pos){ return POS_RU[pos] || pos; }
+const POS_RU_FULL = {GK:'Вратарь', DF:'Защитник', MF:'Полузащитник', FW:'Нападающий', SUB:'Запасной'};
+function posRu(pos, full, universal){
+  if (universal) return full ? 'Универсал' : 'УНИВ';
+  return (full ? POS_RU_FULL : POS_RU)[pos] || pos;
+}
 function shortName(p){ return p.name.split(' ')[0]; }
 function playerTeam(p){
   if(!p) return '';
@@ -1453,14 +1457,14 @@ function calcRatings(S){
   const out = {};
   S.team.forEach(p=>{
     const st = S.st[p.id] || {};
-    let r = 6.0 + (p.rating-70)*0.02;
-    r += (st.goals||0)*1.0 + (st.assists||0)*0.7 + (st.saves||0)*0.12 + (st.tackles||0)*0.06 + (st.shots||0)*0.02;
-    r -= (st.cards||0)*0.6 + (st.penMiss||0)*1.2;
-    r -= (100 - (S.sta[p.id]??100))/100*1.0;
-    r = Math.max(1, Math.min(10, r));
+    let r = 6.5 + (p.rating-70)*0.03;
+    r += (st.goals||0)*1.3 + (st.assists||0)*0.9 + (st.saves||0)*0.16 + (st.tackles||0)*0.09 + (st.shots||0)*0.03;
+    r -= (st.cards||0)*0.4 + (st.penMiss||0)*0.9;
+    r -= (100 - (S.sta[p.id]??100))/100*0.7;
+    r = Math.max(4.0, Math.min(10, r));
     out[p.id] = Math.round(r*10)/10;
-    const baseRating = 6.0 + (p.rating-70)*0.02;
-    if(r >= baseRating + 2.5){ const goals = st.goals||0, assists = st.assists||0, cards = st.cards||0; const hero = (goals>=3) || (goals>=2 && assists>=1 && cards===0); if(hero) out[p.id] = 10.0; else out[p.id] = Math.min(9.9, out[p.id]); }
+    const baseRating = 6.5 + (p.rating-70)*0.03;
+    if(r >= baseRating + 2.0){ const goals = st.goals||0, assists = st.assists||0, cards = st.cards||0; const hero = (goals>=3) || (goals>=2 && assists>=1 && cards===0); if(hero) out[p.id] = 10.0; else out[p.id] = Math.min(9.9, out[p.id]); }
   });
   return out;
 }
