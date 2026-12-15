@@ -9,12 +9,10 @@
   /* ============ DFL INTRO ============ */
 #dfl-intro{
   position:fixed;inset:0;z-index:100000;
-  background:
-    radial-gradient(1200px 800px at 50% -10%,rgba(0,229,255,.08),transparent 60%),
-    radial-gradient(900px 600px at 100% 100%,rgba(168,85,247,.08),transparent 60%),
-    var(--bg);
+  background:var(--bg);
   display:flex;flex-direction:column;align-items:center;justify-content:center;
   overflow:hidden;pointer-events:none;
+  -webkit-tap-highlight-color:transparent;
   animation:dflIntroHide 1.2s ease-in-out 5.8s forwards;
 }
 @keyframes dflIntroHide{
@@ -38,6 +36,9 @@
   color:var(--text);
   opacity:0;transform:translateY(-60px);
   will-change:transform,opacity;
+  -webkit-tap-highlight-color:transparent;
+  outline:none;
+  text-shadow:none;
 }
 #dfl-d{color:#a855f7;animation:dflDropIn .5s cubic-bezier(.2,.9,.3,1.3) .2s forwards}
 #dfl-f{color:#3b82f6;animation:dflDropIn .5s cubic-bezier(.2,.9,.3,1.3) .9s forwards}
@@ -61,8 +62,9 @@
 .dfl-curtain{
   position:absolute;top:0;bottom:0;width:51%;
   background:var(--bg);
-  border-color:var(--line);
   z-index:2;
+  -webkit-tap-highlight-color:transparent;
+  outline:none;
   transition:transform 1.1s cubic-bezier(.7,0,.3,1);
 }
 .dfl-curtain-l{left:0;transform:translateX(0)}
