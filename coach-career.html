@@ -867,7 +867,31 @@ function playerTeam(p){
   if(!p) return '';
   return (STATE.playerTeamOverride && STATE.playerTeamOverride[p.id]) || p.team;
 }
-
+function trainCost(level){
+  const seq = [50, 75, 125, 200, 325, 525, 850, 1375, 2225, 3600, 5825, 9425, 15250];
+  if(level < seq.length) return seq[level];
+  let a = seq[seq.length-2], b = seq[seq.length-1];
+  for(let i = seq.length; i <= level; i++){ const c = a + b; a = b; b = c; }
+  return b;
+}
+function applyTraining(p){
+  if(!p) return;
+  if(p._baseRating === undefined) p._baseRating = p.rating;
+  const level = (STATE.training && STATE.training[p.id]) || 0;
+  const baseR = p._baseRating;
+  
+  p.rating = baseR;
+  p.attrs = genAttrs(p);
+ 
+  p.rating = baseR + level;
+  if(level > 0 && p.attrs){
+    Object.keys(p.attrs).forEach(k => { p.attrs[k] = Math.min(199, p.attrs[k] + level); });
+  }
+}
+function applyAllTraining(){
+  if(!STATE || !STATE.training) return;
+  ALL_PLAYERS.forEach(p => { if(STATE.training[p.id] !== undefined) applyTraining(p); });
+}
 function seedFromId(id){ let h=0; for(let i=0;i<id.length;i++){ h=((h<<5)-h)+id.charCodeAt(i); h=h&h; } return Math.abs(h); }
 function genAttrs(p){
   const seed = seedFromId(p.id);
@@ -912,7 +936,8 @@ const GAME_PLANS = {
 
 const COACHES = [
   {id:'lyagushnitsa', name:'Лягушница', icon:'🐸', plan:'false-nine', desc:'Тренер по ложной девятке. Улучшает все бонусы плана.', bonusLabel:'+5% ко всем бонусам «Ложной девятки»', multiplier:1.05, cost:500},
-  {id:'dyadya_fedya', name:'Дядя Федя', icon:'👨‍🌾', plan:'bey-begi', desc:'Тренер по бей-беги. Улучшает все бонусы плана.', bonusLabel:'+7% ко всем бонусам «Бей-беги»', multiplier:1.07, cost:500}
+  {id:'dyadya_fedya', name:'Дядя Федя', icon:'👨‍🌾', plan:'bey-begi', desc:'Тренер по бей-беги. Улучшает все бонусы плана.', bonusLabel:'+7% ко всем бонусам «Бей-беги»', multiplier:1.07, cost:500},
+  {id:'sanych', name:'Саныч', icon:'🍼', plan:'tiki-taka', desc:'Тренер по тики-таке. Улучшает все бонусы плана.', bonusLabel:'+7% ко всем бонусам «Тики-таки»', multiplier:1.07, cost:500}
 ];
 
 const SAVE_KEY = 'dfl_career_v2';
@@ -924,7 +949,7 @@ let PICK_SLOT = null;
 let SELECTED_CLUB = null;
 
 function defaultState(){
-  return {created:false, coachName:'Тренер', clubId:'stars', season:1, day:1, coins:2000, wins:0, draws:0, losses:0, goalsFor:0, goalsAgainst:0, reputation:50, trophies:[], starters:[null,null,null,null,null], bench:[null,null,null], owned:[], calendar:[], history:[], log:[], gamePlan: 'tiki-taka', falseNinePlayer: null, coaches: [], transferOffers: [], league: {}, removedClubs: [], lastVassalTaxDay: 0,clubCalendars: {},listedPlayers: [], playerTeamOverride: {}, scorers: {} };
+  return {created:false, coachName:'Тренер', clubId:'stars', season:1, day:1, coins:2000, wins:0, draws:0, losses:0, goalsFor:0, goalsAgainst:0, reputation:50, trophies:[], starters:[null,null,null,null,null], bench:[null,null,null], owned:[], calendar:[], history:[], log:[], gamePlan: 'tiki-taka', falseNinePlayer: null, coaches: [], transferOffers: [], league: {}, removedClubs: [], lastVassalTaxDay: 0,clubCalendars: {},listedPlayers: [], playerTeamOverride: {}, scorers: {}, training: {}, botTrainBudget: {} };
 }
 function saveState(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(STATE)); }catch(e){} }
 function loadState(){ try{ const r = localStorage.getItem(SAVE_KEY); return r ? JSON.parse(r) : null; }catch(e){ return null; } }
@@ -1011,7 +1036,7 @@ function doMainAction(){ const m = todayMatch(); if(m) startMatchFlow(m); else n
 function nextDay(){
   if(todayMatch()){ toast('Сегодня матч!','warn'); return; }
   STATE.day++;
-    if(STATE.day > 30){ endSeason(); return; }
+  if(STATE.day > 30){ endSeason(); return; }
 
   if(R(0.15)){
     const events = [
@@ -1022,9 +1047,33 @@ function nextDay(){
     const ev = rnd(events); ev.fn(); addCareerLog(ev.t, ev.type);
   }
   generateTransferOffers();
-  simulateBotTransfers();
+  botTrainingTick();
   addCareerLog(`🌅 День ${STATE.day}`, '');
   saveState(); renderAll();
+}
+
+function botTrainingTick(){
+  if(!STATE.training) STATE.training = {};
+  if(!STATE.botTrainBudget) STATE.botTrainBudget = {};
+  activeClubs().forEach(club => {
+    if(club.id === STATE.clubId) return;
+    // Бюджет клуба на сезон (копится, восстанавливается в начале сезона)
+    if(STATE.botTrainBudget[club.id] === undefined) STATE.botTrainBudget[club.id] = 1500;
+    // 40% в день — в среднем 12 тренировок за сезон
+    if(!R(0.40)) return;
+    const roster = ALL_PLAYERS.filter(p =>
+      playerTeam(p) === club.team &&
+      !(STATE.owned || []).includes(p.id)
+    );
+    if(!roster.length) return;
+    const p = rnd(roster);
+    const level = STATE.training[p.id] || 0;
+    const cost = trainCost(level);
+    if(cost > STATE.botTrainBudget[club.id]) return;
+    STATE.botTrainBudget[club.id] -= cost;
+    STATE.training[p.id] = level + 1;
+    applyTraining(p);
+  });
 }
 
 function startMatchFlow(calMatch){
@@ -1506,6 +1555,7 @@ function startNewSeason(){
   STATE.season++;
   STATE.day = 1;
   STATE.scorers = {};
+  STATE.botTrainBudget = {};
   generateAllCalendars();
   initLeague();
   addCareerLog(`🎉 Начался сезон ${STATE.season}`, 'gold');
@@ -1646,6 +1696,21 @@ function togglePlayerListing(pid){
   saveState();
   renderCollection();
   if($('player-detail').classList.contains('active')) showPlayerDetail(pid);
+}function trainPlayer(pid){
+  const p = PLAYER_MAP[pid]; if(!p) return;
+  if(!(STATE.owned || []).includes(pid)){ toast('Игрок вам не принадлежит','error'); return; }
+  const level = (STATE.training || {})[pid] || 0;
+  const cost = trainCost(level);
+  if(STATE.coins < cost){ toast(`Не хватает монет: нужно ${cost} 💰`,'error'); return; }
+  STATE.coins -= cost;
+  if(!STATE.training) STATE.training = {};
+  STATE.training[pid] = level + 1;
+  applyTraining(p);
+  addCareerLog(`🏋️ ${p.name} прокачан до OVR ${p.rating}`, 'gold');
+  toast(`🏋️ ${p.name} +1 OVR (${p.rating})`, 'success');
+  saveState();
+  renderAll();
+  showPlayerDetail(pid);
 }
 function showPlayerDetail(pid){
   const p = PLAYER_MAP[pid]; if(!p) return;
@@ -1674,9 +1739,18 @@ function showPlayerDetail(pid){
     <div style="font-size:.7rem;font-weight:900;color:var(--cyan);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">Плейстайлы</div>
     <div style="display:flex;flex-direction:column;gap:6px">${styles}</div>
   </div>
+  ${isOwned ? `
+  <div style="margin-bottom:16px">
+    <div style="font-size:.7rem;font-weight:900;color:var(--cyan);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">🏋️ Тренировки</div>
+    <div style="background:var(--bg-2);padding:12px;border-radius:10px">
+      <div style="font-size:.72rem;color:var(--muted);margin-bottom:8px">Прокачано: <b style="color:var(--gold)">+${(STATE.training||{})[p.id] || 0} OVR</b> · стоимость следующей: <b style="color:var(--cyan)">💰 ${trainCost((STATE.training||{})[p.id] || 0)}</b></div>
+      <button class="btn btn-primary btn-block" id="detail-train-btn" ${STATE.coins < trainCost((STATE.training||{})[p.id] || 0) ? 'disabled' : ''} style="padding:10px;font-size:.82rem">🏋️ Тренировать +1 OVR · 💰 ${trainCost((STATE.training||{})[p.id] || 0)}</button>
+    </div>
+  </div>` : ''}
   ${listingBtn}`;
   $('player-detail').classList.add('active');
   if($('detail-listing-btn')) $('detail-listing-btn').onclick = () => { sfxClick(); togglePlayerListing(pid); };
+  if($('detail-train-btn')) $('detail-train-btn').onclick = () => { sfxClick(); trainPlayer(pid); };
 }
 
 function openPickModal(){
@@ -2482,7 +2556,8 @@ document.addEventListener('DOMContentLoaded', ()=>{
         if(!STATE.gamePlan) STATE.gamePlan = 'tiki-taka';
     if(!STATE.coaches) STATE.coaches = [];
     if(!STATE.transferOffers) STATE.transferOffers = [];
-    if(!STATE.removedClubs) STATE.removedClubs = []; if(typeof STATE.lastVassalTaxDay !== 'number') STATE.lastVassalTaxDay = 0; if(!STATE.listedPlayers) STATE.listedPlayers = []; if(!STATE.playerTeamOverride) STATE.playerTeamOverride = {}; if(!STATE.scorers) STATE.scorers = {};
+    if(!STATE.removedClubs) STATE.removedClubs = []; if(typeof STATE.lastVassalTaxDay !== 'number') STATE.lastVassalTaxDay = 0; if(!STATE.listedPlayers) STATE.listedPlayers = []; if(!STATE.playerTeamOverride) STATE.playerTeamOverride = {}; if(!STATE.scorers) STATE.scorers = {}; if(!STATE.training) STATE.training = {}; if(!STATE.botTrainBudget) STATE.botTrainBudget = {};
+    applyAllTraining();
     if(!STATE.clubCalendars || !STATE.clubCalendars[STATE.clubId]){
       STATE.clubCalendars = {};
       activeClubs().forEach(c => {
