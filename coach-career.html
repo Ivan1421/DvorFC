@@ -1051,6 +1051,7 @@ function nextDay(){
     const ev = rnd(events); ev.fn(); addCareerLog(ev.t, ev.type);
   }
   generateTransferOffers();
+  simulateBotTransfers();
   botTrainingTick();
   addCareerLog(`🌅 День ${STATE.day}`, '');
   saveState(); renderAll();
@@ -1814,7 +1815,7 @@ function openGamePlanModal(){
 }
 
 function askConfirm(title, text, okLabel, onOk){ $('confirm-title').textContent = title; $('confirm-text').textContent = text; $('confirm-ok').textContent = okLabel || 'ОК'; $('confirm-modal').classList.add('active'); $('confirm-cancel').onclick = () => { sfxClick(); $('confirm-modal').classList.remove('active'); }; $('confirm-ok').onclick = () => { sfxClick(); $('confirm-modal').classList.remove('active'); onOk(); }; }
-/* Дневник тренера (раньше тоже назывался addLog и перекрывал матчевый лог) */
+
 function addCareerLog(text, type){ STATE.log.push({day:STATE.day, season:STATE.season, text, type}); if(STATE.log.length > 100) STATE.log = STATE.log.slice(-100); }
 let toastTimer = null;
 function toast(msg, type){ const el = $('toast'); el.textContent = msg; el.className = 'toast ' + (type||'success') + ' show'; clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 3000); }
