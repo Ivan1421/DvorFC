@@ -14,6 +14,9 @@
   overflow:hidden;pointer-events:none;
   -webkit-tap-highlight-color:transparent;
 }
+#dfl-intro.open{ background: transparent; }
+#dfl-intro.open .dfl-letters{ opacity: 0; transition: opacity .4s; }
+#dfl-intro.open .dfl-ultimate{ display: none; }
 @keyframes dflIntroHide{
   0%{opacity:1}
   90%{opacity:0}
@@ -3453,15 +3456,17 @@ function playDFLIntro(cb){
     }
   }
 
-  // Шторки
-  setTimeout(() => { _intro.classList.add('open'); }, 4200);
+ 
+  setTimeout(() => {
+    if(cb) cb();                    
+    _intro.classList.add('open');   
+  }, 4200);
 
-  // Удаление и колбэк
+ 
   setTimeout(() => {
     if(_snd && !_snd.paused) _snd.pause();
     _intro.style.display = 'none';
     _intro.classList.remove('open');
-    if(cb) cb();
   }, 6200);
 }
 async function startApp(){
