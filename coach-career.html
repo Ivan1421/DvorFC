@@ -869,7 +869,11 @@ function posRu(pos, full, universal){
 function shortName(p){ return p.name.split(' ')[0]; }
 function playerTeam(p){
   if(!p) return '';
-  return (STATE.playerTeamOverride && STATE.playerTeamOverride[p.id]) || p.team;
+  if(STATE && STATE.owned && STATE.owned.includes(p.id)){
+    const club = currentClub();
+    if(club) return club.team;
+  }
+  return (STATE && STATE.playerTeamOverride && STATE.playerTeamOverride[p.id]) || p.team;
 }
 function trainCost(level){
   const seq = [50, 75, 125, 200, 325, 525, 850, 1375, 2225, 3600, 5825, 9425, 15250];
@@ -1640,6 +1644,7 @@ function joinClub(cid){
   askConfirm('Возглавить клуб?',
     `${club.name} · ${club.tier}\nБюджет: 💰 ${club.budget}\n\nВы продолжите сезон с того же дня (${STATE.day}, сезон ${STATE.season}).`,
     'Возглавить', ()=>{
+    STATE.owned = [];
     const sq = generateStartingSquad(club.id);
     STATE.clubId = club.id;
     STATE.coins += club.budget;
