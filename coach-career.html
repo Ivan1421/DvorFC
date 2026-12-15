@@ -806,7 +806,7 @@ const ALL_PLAYERS = [
   {id:'tankov',name:'Танков Тимофей',pos:'MF',rating:92,team:'МЕРА',icon:'🎯'},
   {id:'bombar',name:'Бадартинов Михаил',pos:'FW',rating:92,team:'Южный',icon:'⚽'},
   {id:'safonov',name:'Сафонов Иван',pos:'MF',rating:93,team:'78 школа',icon:'🎯'},
-  {id:'mes',name:'Кирьянов Артём',pos:'MF',rating:93,team:'Южный',icon:'🎯'},
+  {id:'mes',name:'Кирьянов Артём',pos:'GK',rating:93,team:'Южный',icon:'🎯',universal:true},
   {id:'shilov',name:'Шилов Дмитрий',pos:'MF',rating:93,team:'Южный',icon:'🎯'},
   {id:'maxim',name:'Бузмаков Максим',pos:'DF',rating:94,team:'МЕРА',icon:'🛡️'},
   {id:'raya',name:'Шустов Иван',pos:'GK',rating:94,team:'МЕРА',icon:'🧤'},
@@ -934,14 +934,15 @@ function generateStartingSquad(clubId){
   const club = CLUBS.find(c=>c.id===clubId);
   const team = club.team;
   const clubPlayers = ALL_PLAYERS.filter(p=>playerTeam(p)===team);
+  // Ищем настоящего GK, или универсала (universal:true)
   let gk = clubPlayers.find(p=>p.pos==='GK');
-  if(!gk){
-    gk = {id:'gen_gk_'+Date.now()+Math.random().toString(36).slice(2,5), name:'Новый вратарь', pos:'GK', rating:65, team, icon:'🧤', playstyles:[], playstyleColors:{}};
-    gk.attrs = genAttrs(gk);
-    PLAYER_MAP[gk.id] = gk;
-  }
+  if(!gk) gk = clubPlayers.find(p=>p.universal);
+  // «Новый вратарь» больше не генерируется. Если клуба нет GK/универсала —
+  // слот 0 останется пустым, игрок должен купить вратаря на трансферном рынке.
   const others = clubPlayers.filter(p=>p!==gk).sort((a,b)=>b.rating-a.rating).slice(0,4);
-  const starters = [gk.id, ...others.map(p=>p.id)];
+  const starters = [];
+  if(gk) starters.push(gk.id);
+  starters.push(...others.map(p=>p.id));
   while(starters.length < 5){
     const pos = ['DF','MF','FW'][starters.length % 3];
     const gen = {id:'gen_'+pos+'_'+Math.random().toString(36).slice(2,6), name:'Новый игрок', pos, rating:65, team, icon:'⚽', playstyles:[], playstyleColors:{}};
@@ -1021,6 +1022,7 @@ function nextDay(){
     const ev = rnd(events); ev.fn(); addCareerLog(ev.t, ev.type);
   }
   generateTransferOffers();
+  simulateBotTransfers();
   addCareerLog(`🌅 День ${STATE.day}`, '');
   saveState(); renderAll();
 }
@@ -1937,7 +1939,49 @@ function submitTransferOffer(player, offer, modal, askOverride){
     st.innerHTML = `<span style="color:var(--red);font-weight:800">${msg}</span>`;
   }
 }
+function simulateBotTransfers(){
+  if (!STATE.playerTeamOverride) STATE.playerTeamOverride = {};
 
+
+  if (!R(0.20)) return;
+
+ 
+  const clubs = activeClubs().filter(c => c.id !== STATE.clubId);
+  if (clubs.length < 2) return;
+
+ 
+  const buyer = rnd(clubs);
+  const sellerPool = clubs.filter(c => c.id !== buyer.id);
+  if (!sellerPool.length) return;
+  const seller = rnd(sellerPool);
+
+  
+  const sellerPlayers = ALL_PLAYERS.filter(p =>
+    playerTeam(p) === seller.team &&
+    !(STATE.owned || []).includes(p.id) &&
+    !p.eventOnly && !p.goldEvent && !p.origins &&
+    !String(p.id).startsWith('ny_')
+  );
+
+  
+  if (sellerPlayers.length < 4) return;
+
+
+  const candidates = sellerPlayers.filter(p => {
+    if (p.pos === 'GK' || p.universal) {
+      const otherGKs = sellerPlayers.filter(x => x.id !== p.id && (x.pos === 'GK' || x.universal));
+      return otherGKs.length > 0;
+    }
+    return true;
+  });
+  if (!candidates.length) return;
+
+  const player = rnd(candidates);
+  const oldTeam = playerTeam(player);
+
+  STATE.playerTeamOverride[player.id] = buyer.team;
+  addCareerLog(`🔄 ${player.name} перешёл из ${seller.name} в ${buyer.name}`, 'info');
+}
 function updateOffersBadge(){
   const badge = $('offers-badge');
   if(!badge) return;
