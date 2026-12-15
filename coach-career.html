@@ -953,7 +953,7 @@ let PICK_SLOT = null;
 let SELECTED_CLUB = null;
 
 function defaultState(){
-  return {created:false, coachName:'Тренер', clubId:'stars', season:1, day:1, coins:2000, wins:0, draws:0, losses:0, goalsFor:0, goalsAgainst:0, reputation:50, trophies:[], starters:[null,null,null,null,null], bench:[null,null,null], owned:[], calendar:[], history:[], log:[], gamePlan: 'tiki-taka', falseNinePlayer: null, coaches: [], transferOffers: [], league: {}, removedClubs: [], lastVassalTaxDay: 0,clubCalendars: {},listedPlayers: [], playerTeamOverride: {}, scorers: {}, training: {}, botTrainBudget: {} };
+  return {created:false, coachName:'Тренер', clubId:'stars', season:1, day:1, coins:2000, wins:0, draws:0, losses:0, goalsFor:0, goalsAgainst:0, reputation:50, trophies:[], starters:[null,null,null,null,null], bench:[null,null,null], owned:[], calendar:[], history:[], log:[], gamePlan: 'tiki-taka', falseNinePlayer: null, coaches: [], transferOffers: [], league: {}, removedClubs: [], lastVassalTaxDay: 0, arsenalTreasury: 500, clubCalendars: {}, listedPlayers: [], playerTeamOverride: {}, scorers: {}, training: {}, botTrainBudget: {} };
 }
 function saveState(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(STATE)); }catch(e){} }
 function loadState(){ try{ const r = localStorage.getItem(SAVE_KEY); return r ? JSON.parse(r) : null; }catch(e){ return null; } }
@@ -1041,6 +1041,7 @@ function nextDay(){
   if(todayMatch()){ toast('Сегодня матч!','warn'); return; }
   STATE.day++;
   if(STATE.day > 30){ endSeason(); return; }
+  if(hasVassalArsenal()) STATE.arsenalTreasury = Math.min(1500, (STATE.arsenalTreasury || 0) + 40);
 
   if(R(0.15)){
     const events = [
@@ -2244,14 +2245,21 @@ function renderVassalPanel(){
   if(!panel) return;
   if(!hasVassalArsenal()){ panel.style.display = 'none'; return; }
   panel.style.display = 'block';
-  const canTakeMoney = STATE.day > (STATE.lastVassalTaxDay || 0);
+  const treasury = STATE.arsenalTreasury || 0;
+  const dayOk = STATE.day > (STATE.lastVassalTaxDay || 0);
+  const canTakeMoney = dayOk && treasury >= 150;
   const moneyBtn = $('vassal-take-money');
   if(moneyBtn){
     moneyBtn.disabled = !canTakeMoney;
     moneyBtn.style.opacity = canTakeMoney ? '1' : '.4';
+    moneyBtn.textContent = `💰 Забрать 150 монет (в кассе: ${treasury})`;
   }
   const info = $('vassal-info');
-  if(info) info.textContent = canTakeMoney ? '✅ Все действия доступны' : `💰 Деньги можно забрать со следующего дня (налог 1 раз в день)`;
+  if(info){
+    if(!dayOk) info.textContent = `💰 Деньги можно забрать со следующего дня (налог 1 раз в день) · в кассе: ${treasury} 💰`;
+    else if(treasury < 150) info.textContent = `⚠️ В кассе Арсенала только ${treasury} 💰 — не хватает на налог 150`;
+    else info.textContent = `✅ Все действия доступны · в кассе: ${treasury} 💰`;
+  }
 }
 
 function disbandArsenal(reason){
@@ -2282,10 +2290,16 @@ function disbandArsenal(reason){
 
 function vassalTakeMoney(){
   if(STATE.day <= (STATE.lastVassalTaxDay || 0)){ toast('Деньги уже забраны сегодня','warn'); return; }
+  const treasury = STATE.arsenalTreasury || 0;
   const amount = 150;
+  if(treasury < amount){
+    toast(`У Арсенала в кассе только ${treasury} 💰 — не хватает`,'warn');
+    return;
+  }
   STATE.coins += amount;
+  STATE.arsenalTreasury = treasury - amount;
   STATE.lastVassalTaxDay = STATE.day;
-  addCareerLog(`💰 Взято ${amount} монет с ФК Арсенал`,'gold');
+  addCareerLog(`💰 Взято ${amount} монет с ФК Арсенал (в кассе осталось ${STATE.arsenalTreasury})`,'gold');
   toast(`Забрано ${amount} 💰 у ФК Арсенал`,'success');
   saveState(); renderTop(); renderVassalPanel(); renderDashboard();
 }
@@ -2577,7 +2591,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
         if(!STATE.gamePlan) STATE.gamePlan = 'tiki-taka';
     if(!Array.isArray(STATE.coaches)) STATE.coaches = [];
     if(!STATE.transferOffers) STATE.transferOffers = [];
-    if(!STATE.removedClubs) STATE.removedClubs = []; if(typeof STATE.lastVassalTaxDay !== 'number') STATE.lastVassalTaxDay = 0; if(!STATE.listedPlayers) STATE.listedPlayers = []; if(!STATE.playerTeamOverride) STATE.playerTeamOverride = {}; if(!STATE.scorers) STATE.scorers = {}; if(!STATE.training) STATE.training = {}; if(!STATE.botTrainBudget) STATE.botTrainBudget = {};
+    if(!STATE.removedClubs) STATE.removedClubs = []; if(typeof STATE.lastVassalTaxDay !== 'number') STATE.lastVassalTaxDay = 0; if(typeof STATE.arsenalTreasury !== 'number') STATE.arsenalTreasury = 500; if(!STATE.listedPlayers) STATE.listedPlayers = []; if(!STATE.playerTeamOverride) STATE.playerTeamOverride = {}; if(!STATE.scorers) STATE.scorers = {}; if(!STATE.training) STATE.training = {}; if(!STATE.botTrainBudget) STATE.botTrainBudget = {};
     applyAllTraining();
     if(!STATE.clubCalendars || !STATE.clubCalendars[STATE.clubId]){
       STATE.clubCalendars = {};
