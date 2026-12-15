@@ -10,10 +10,9 @@
 #dfl-intro{
   position:fixed;inset:0;z-index:100000;
   background:var(--bg);
-  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  display:none;flex-direction:column;align-items:center;justify-content:center;
   overflow:hidden;pointer-events:none;
   -webkit-tap-highlight-color:transparent;
-  animation:dflIntroHide 1.2s ease-in-out 5.8s forwards;
 }
 @keyframes dflIntroHide{
   0%{opacity:1}
@@ -72,7 +71,7 @@
 #dfl-intro.open .dfl-curtain-l{transform:translateX(-101%)}
 #dfl-intro.open .dfl-curtain-r{transform:translateX(101%)}
 @media (max-width: 560px){
-  .dfl-letter{font-size:5.5rem;-webkit-text-stroke:1.5px var(--cyan)}
+  .dfl-letter{font-size:5.5rem}
   .dfl-ultimate{font-size:.78rem;letter-spacing:.4em}
 }
 /* ============================================================
@@ -1616,9 +1615,13 @@ body{
 </style>
 </head>
 <body>
+<!-- DFL INTRO SOUND -->
+<audio id="dfl-intro-sound" preload="auto">
+  <source src="zastavka.mp3" type="audio/mpeg">
+</audio>
 
-<!-- DFL INTRO -->
-<div id="dfl-intro">
+
+<div id="dfl-intro" style="display:none">
   <div class="dfl-letters" id="dfl-letters">
     <span class="dfl-letter" id="dfl-d">D</span>
     <span class="dfl-letter" id="dfl-f">F</span>
@@ -1678,20 +1681,27 @@ body{
   
   <!-- Режимы снизу -->
   <div class="mode-grid">
-    
 
-    
+    <!-- Карточка 1: DFL Ultimate -->
+    <div class="mode-card manager" data-mode="manager">
+      <div class="mode-img-frame">
+        <img src="db8aff34-8c7c-46cc-9b81-8f806229ebe1-no-bg-preview (carve.photos).png" alt="DFL Ultimate">
+      </div>
+      <div class="mode-title">DFL Ultimate</div>
+      <div class="mode-desc">Кампания · Коллекция · Матчи с друзьями</div>
+    </div>
 
-    
+
+
     <!-- Карточка 3: Карьера тренера -->
     <div class="mode-card coach" data-mode="coach">
       <div class="mode-img-frame">
-        <img src="610fa785-bf4c-4cfb-bb78-d3c5c0addfb4-no-bg-preview (carve.photos).png" alt="Карьера игрока">
+        <img src="610fa785-bf4c-4cfb-bb78-d3c5c0addfb4-no-bg-preview (carve.photos).png" alt="Карьера тренера">
       </div>
       <div class="mode-title">Карьера тренера</div>
       <div class="mode-desc">Управляй клубом: тактика, состав, трансферный рынок</div>
     </div>
-    
+
   </div>
 </div>
 <!-- APP -->
@@ -3408,7 +3418,52 @@ async function heartbeat(){
     }, { onConflict: 'user_id' });
   } catch(e){}
 }
+function playDFLIntro(cb){
+  const _intro = $('dfl-intro');
+  if(!_intro){ if(cb) cb(); return; }
 
+  // Показать заставку и перезапустить анимации букв
+  _intro.style.display = 'flex';
+  _intro.classList.remove('open');
+  // Перезапустить CSS-анимации: удаляем и возвращаем элементы
+  const _d = $('dfl-d'), _f = $('dfl-f'), _l = $('dfl-l'), _u = $('dfl-ultimate');
+  if(_d && _f && _l){
+    // Форсируем reflow, чтобы анимации проигрались заново
+    [_d, _f, _l, _u].forEach(el => { if(el){ el.style.animation = 'none'; } });
+    void _intro.offsetWidth;
+    [_d, _f, _l, _u].forEach(el => { if(el){ el.style.animation = ''; } });
+  }
+
+  // Звук
+  const _snd = $('dfl-intro-sound');
+  if(_snd){
+    _snd.currentTime = 0;
+    _snd.volume = 0.8;
+    const _playPromise = _snd.play();
+    if(_playPromise && _playPromise.catch){
+      _playPromise.catch(() => {
+        const _unlock = () => {
+          _snd.play().catch(()=>{});
+          document.removeEventListener('click', _unlock);
+          document.removeEventListener('touchstart', _unlock);
+        };
+        document.addEventListener('click', _unlock, {once:true});
+        document.addEventListener('touchstart', _unlock, {once:true});
+      });
+    }
+  }
+
+  // Шторки
+  setTimeout(() => { _intro.classList.add('open'); }, 4200);
+
+  // Удаление и колбэк
+  setTimeout(() => {
+    if(_snd && !_snd.paused) _snd.pause();
+    _intro.style.display = 'none';
+    _intro.classList.remove('open');
+    if(cb) cb();
+  }, 6200);
+}
 async function startApp(){
   BANNED = null;
   setIdentity();
@@ -3425,7 +3480,7 @@ async function startApp(){
   try{ await Promise.race([sp,new Promise(r=>setTimeout(r,4000))]); }catch(e){}
   setBusy(false);
 
-  // ← ДОБАВИТЬ: сразу сохраняем сейв, чтобы друг мог его найти
+  
   await pushSave();
 
   sp.then(()=>{ if($('app').classList.contains('active')){ if(BANNED) showBan(); else renderAll(); } }).catch(()=>{});
@@ -3434,10 +3489,14 @@ async function startApp(){
   updateUserDisplay();
 $('login-screen').classList.remove('active');
 $('ban-screen').classList.remove('active');
-$('mode-select').classList.add('active');
 $('mode-user-name').textContent = STATE.teamName || UNAME;
 
-  // если у игрока ещё нет названия команды — попросить ввести
+
+playDFLIntro(() => {
+  $('mode-select').classList.add('active');
+});
+
+  
   if (!STATE.teamName) {
     setTimeout(() => openTeamNameModal(), 500);
   }
@@ -7083,18 +7142,6 @@ const _pre = $('preloader');
 if(_pre){ _pre.classList.add('hidden'); _pre.style.display = 'none'; }
   $('login-screen').classList.add('active');
 
-  // === DFL INTRO ===
-  const _intro = $('dfl-intro');
-  if(_intro){
-
-    setTimeout(() => {
-      _intro.classList.add('open');
-    }, 4200);
-   
-    setTimeout(() => {
-      if(_intro.parentNode) _intro.parentNode.removeChild(_intro);
-    }, 6200);
-  }
 });
 $('btn-mode-back').onclick = () => {
   sfxClick();
