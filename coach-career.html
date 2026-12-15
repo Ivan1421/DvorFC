@@ -1787,6 +1787,10 @@ function assignPlayer(pid){
 }
 
 function openGamePlanModal(){
+  if(!Array.isArray(STATE.coaches)) STATE.coaches = [];
+  document.querySelectorAll('.overlay.active').forEach(ov => {
+    if(ov.id !== 'match-modal' && ov.id !== 'gameplan-modal') ov.classList.remove('active');
+  });
   let selectedPlan = STATE.gamePlan; let selectedFn = STATE.falseNinePlayer;
   function renderPlanList(){ const planList = $('plan-list'); planList.innerHTML = Object.values(GAME_PLANS).map(plan=>{ const hiredCoaches = COACHES.filter(c => STATE.coaches.includes(c.id) && c.plan === plan.id); const coachIcons = hiredCoaches.map(c => c.icon).join(' '); const bonuses = plan.bonusLabels.map(l=>{ if(hiredCoaches.length){ return `<span class="pc-bonus coach">${l} ${coachIcons}</span>`; } return `<span class="pc-bonus">${l}</span>`; }).join(''); return `<div class="plan-card ${selectedPlan===plan.id?'selected':''}" data-plan="${plan.id}"><span class="pc-icon">${plan.icon}</span><div class="pc-name">${plan.name}</div><div class="pc-desc">${plan.desc}</div><div class="pc-bonuses">${bonuses}</div></div>`; }).join(''); planList.querySelectorAll('.plan-card').forEach(el=>{ el.onclick = () => { selectedPlan = el.dataset.plan; renderPlanList(); toggleFnSlot(); }; }); }
   function toggleFnSlot(){ const slot = $('false-nine-slot'); if(selectedPlan === 'false-nine'){ slot.style.display = 'block'; renderFnPickList(); } else { slot.style.display = 'none'; } }
@@ -1794,7 +1798,19 @@ function openGamePlanModal(){
   function renderCoachList(){ const list = $('coach-list'); list.innerHTML = COACHES.map(coach=>{ const plan = GAME_PLANS[coach.plan]; const isHired = STATE.coaches.includes(coach.id); const canHire = !isHired && STATE.coins >= coach.cost; return `<div class="coach-card ${isHired?'hired':!canHire?'locked':''}"><div class="coach-avatar">${coach.icon}</div><div class="coach-info"><div class="coach-name">${coach.name}</div><div class="coach-desc">Тренер по плану «${plan.name}»</div><div class="coach-bonus">${coach.bonusLabel}</div></div>${isHired ? '<span style="color:var(--green);font-weight:900;font-size:.72rem">✓ Нанят</span>' : `<button class="btn ${canHire?'btn-gold':'btn-ghost'}" data-hire-coach="${coach.id}" style="padding:8px 14px;font-size:.72rem" ${!canHire?'disabled':''}>💰 ${coach.cost}</button>`}</div>`; }).join(''); list.querySelectorAll('[data-hire-coach]').forEach(btn=>{ btn.onclick = () => { const coach = COACHES.find(c=>c.id===btn.dataset.hireCoach); if(!coach) return; if(STATE.coins < coach.cost){ toast('Не хватает монет','error'); return; } askConfirm('Нанять тренера?', `${coach.name} (${coach.icon})\n${coach.desc}\n\nЦена: 💰 ${coach.cost}`, 'Нанять', ()=>{ STATE.coins -= coach.cost; STATE.coaches.push(coach.id); addCareerLog(`👔 Нанят тренер: ${coach.name}`,'gold'); toast(`${coach.name} нанят!`,'success'); saveState(); renderCoachList(); renderTop(); }); }; }); }
   renderPlanList(); toggleFnSlot(); renderCoachList();
   $('gameplan-modal').classList.add('active');
-  $('gp-save').onclick = () => { if(selectedPlan === 'false-nine' && !selectedFn){ toast('Выберите игрока для ложной девятки','error'); return; } STATE.gamePlan = selectedPlan; STATE.falseNinePlayer = selectedPlan === 'false-nine' ? selectedFn : null; saveState(); $('gameplan-modal').classList.remove('active'); toast('Игровой план сохранён','success'); renderAll(); };
+  $('gp-save').onclick = () => {
+  if(selectedPlan === 'false-nine' && !selectedFn){
+    const firstStarter = STATE.starters.find(Boolean);
+    if(firstStarter){ selectedFn = firstStarter; }
+    else { toast('Сначала заполните состав','error'); return; }
+  }
+  STATE.gamePlan = selectedPlan;
+  STATE.falseNinePlayer = selectedPlan === 'false-nine' ? selectedFn : null;
+  saveState();
+  $('gameplan-modal').classList.remove('active');
+  toast('Игровой план сохранён','success');
+  renderAll();
+};
 }
 
 function askConfirm(title, text, okLabel, onOk){ $('confirm-title').textContent = title; $('confirm-text').textContent = text; $('confirm-ok').textContent = okLabel || 'ОК'; $('confirm-modal').classList.add('active'); $('confirm-cancel').onclick = () => { sfxClick(); $('confirm-modal').classList.remove('active'); }; $('confirm-ok').onclick = () => { sfxClick(); $('confirm-modal').classList.remove('active'); onOk(); }; }
@@ -2558,7 +2574,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
     const junk = ['info','chance','save','defend','foul','card','skill','stamina','goal-home','goal-away'];
     STATE.log = (STATE.log||[]).filter(l => l && !junk.includes(l.text));
         if(!STATE.gamePlan) STATE.gamePlan = 'tiki-taka';
-    if(!STATE.coaches) STATE.coaches = [];
+    if(!Array.isArray(STATE.coaches)) STATE.coaches = [];
     if(!STATE.transferOffers) STATE.transferOffers = [];
     if(!STATE.removedClubs) STATE.removedClubs = []; if(typeof STATE.lastVassalTaxDay !== 'number') STATE.lastVassalTaxDay = 0; if(!STATE.listedPlayers) STATE.listedPlayers = []; if(!STATE.playerTeamOverride) STATE.playerTeamOverride = {}; if(!STATE.scorers) STATE.scorers = {}; if(!STATE.training) STATE.training = {}; if(!STATE.botTrainBudget) STATE.botTrainBudget = {};
     applyAllTraining();
