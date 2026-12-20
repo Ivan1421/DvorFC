@@ -7,6 +7,55 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   /* ============================================================
+   СОСТАВ: полноформатные карточки, как в магазине,
+   но с уменьшенным font-size под размер поля
+   ============================================================ */
+.slot.has-card,
+.bench-slot.has-card{
+  background: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  width: auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  border-radius: 0 !important;
+  gap: 0 !important;
+  display: block !important;
+  position: relative !important;
+}
+
+.slot.has-card .pcard.ef-card{
+  font-size: 9px;
+  animation: none !important;
+}
+.bench-slot.has-card .pcard.ef-card{
+  font-size: 8px;
+  animation: none !important;
+}
+
+.slot.has-card .slot-label{
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  pointer-events: none;
+}
+
+@media (max-width: 560px){
+  .slot.has-card .pcard.ef-card{ font-size: 7.5px; }
+  .bench-slot.has-card .pcard.ef-card{ font-size: 7px; }
+}
+@media (max-width: 380px){
+  .slot.has-card .pcard.ef-card{ font-size: 6.5px; }
+  .bench-slot.has-card .pcard.ef-card{ font-size: 6px; }
+}
+@media (min-width: 900px){
+  .slot.has-card .pcard.ef-card{ font-size: 10px; }
+  .bench-slot.has-card .pcard.ef-card{ font-size: 9px; }
+}
+  /* ============================================================
    EF-CARD — размерные модификаторы + адаптация контейнеров
    ============================================================ */
 .pcard.ef-card.ef-card--xs { font-size: 5px; }
