@@ -6,6 +6,89 @@
 <title>DFL Ultimate — Кампания</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
+  /* ============================================================
+   EF-CARD — размерные модификаторы + адаптация контейнеров
+   ============================================================ */
+.pcard.ef-card.ef-card--xs { font-size: 5px; }
+.pcard.ef-card.ef-card--sm { font-size: 8px; }
+.pcard.ef-card.ef-card--lg { font-size: 16px; }
+
+@media (max-width: 560px) {
+  .pcard.ef-card.ef-card--xs { font-size: 4.5px; }
+  .pcard.ef-card.ef-card--sm { font-size: 7px; }
+  .pcard.ef-card.ef-card--lg { font-size: 14px; }
+}
+@media (max-width: 380px) {
+  .pcard.ef-card.ef-card--xs { font-size: 4px; }
+}
+
+/* --- XS: скрываем нечитаемое, сохраняем структуру --- */
+.pcard.ef-card.ef-card--xs .ef-team,
+.pcard.ef-card.ef-card--xs .ef-stats,
+.pcard.ef-card.ef-card--xs .ef-info,
+.pcard.ef-card.ef-card--xs .ef-copies { display: none; }
+.pcard.ef-card.ef-card--xs .ef-left { bottom: 2.2em; padding-top: .4em; padding-left: .55em; }
+.pcard.ef-card.ef-card--xs .ef-rating { font-size: 4em; }
+.pcard.ef-card.ef-card--xs .ef-pos { font-size: 1.4em; margin-top: .15em; }
+.pcard.ef-card.ef-card--xs .ef-plate { height: 2em; left: .5em; right: .5em; bottom: .35em; padding: 0 .35em; }
+.pcard.ef-card.ef-card--xs .ef-plate span { font-size: 1.15em; }
+.pcard.ef-card.ef-card--xs .ef-tag { font-size: .85em; padding: .25em .55em; right: .7em; top: .25em; }
+
+/* --- SM: без статов, но с team --- */
+.pcard.ef-card.ef-card--sm .ef-stats,
+.pcard.ef-card.ef-card--sm .ef-info,
+.pcard.ef-card.ef-card--sm .ef-copies { display: none; }
+.pcard.ef-card.ef-card--sm .ef-team { font-size: .7em; }
+.pcard.ef-card.ef-card--sm .ef-rating { font-size: 3.4em; }
+.pcard.ef-card.ef-card--sm .ef-left { bottom: 2.8em; padding-top: .5em; }
+.pcard.ef-card.ef-card--sm .ef-plate { height: 2.2em; }
+.pcard.ef-card.ef-card--sm .ef-plate span { font-size: 1.1em; }
+
+/* --- Слоты на поле, которые держат карточку --- */
+.slot.has-card {
+  background: none !important; border: none !important;
+  box-shadow: none !important; padding: 0 !important;
+  width: auto !important; height: auto !important;
+  border-radius: 0 !important; gap: 0 !important;
+}
+.slot.has-card:hover { transform: none !important; background: none !important; border: none !important; }
+.slot-label { z-index: 20; }
+
+/* --- Скамейка --- */
+.bench-slot.has-card {
+  background: none !important; border: none !important;
+  box-shadow: none !important; padding: 0 !important;
+  width: auto !important; height: auto !important;
+  border-radius: 0 !important; gap: 0 !important;
+}
+.bench-slot.has-card:hover { transform: none !important; background: none !important; border: none !important; }
+
+/* --- Opponent preview: обёртка --- */
+.opp-card-wrap { cursor: pointer; transition: transform .2s; }
+.opp-card-wrap:hover { transform: translateY(-2px); }
+.opp-squad-grid { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 8px; }
+@media (max-width: 480px) {
+  .opp-squad-grid { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 6px; }
+}
+
+/* --- Halftime / picker: обёртка-плитка --- */
+.ht-cards { grid-template-columns: repeat(auto-fill, minmax(85px, 1fr)); gap: 8px; }
+@media (max-width: 480px) {
+  .ht-cards { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 6px; }
+}
+.ht-card-slot, .pick-card {
+  cursor: pointer; padding: 6px 4px; border-radius: 10px;
+  transition: .2s; text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+}
+.ht-card-slot:hover, .pick-card:hover { background: rgba(255,255,255,.05); }
+.ht-card-slot.sel-out { outline: 3px solid var(--red); outline-offset: 2px; }
+.ht-card-slot.sel-in  { outline: 3px solid var(--green); outline-offset: 2px; }
+.pick-card.picked      { outline: 3px solid #22c55e; outline-offset: 2px; }
+
+/* --- Reveal: обёртка под карточку --- */
+.rev-card-wrap { display: flex; flex-direction: column; align-items: center; gap: 14px; position: relative; z-index: 2; }
+.rev-badge { font-size: .78rem; font-weight: 900; padding: 6px 16px; border-radius: 999px; letter-spacing: .5px; }
   /* ============ DFL INTRO ============ */
 #dfl-intro{
   position:fixed;inset:0;z-index:100000;
@@ -1615,6 +1698,263 @@ body{
 .mode-desc{font-size:.78rem;color:var(--muted);font-weight:600;line-height:1.4}
 .mode-grid{display:grid;grid-template-columns:1fr;gap:20px;max-width:900px;width:100%}
 @media(min-width:720px){.mode-grid{grid-template-columns:1fr 1fr 1fr}}
+/* ============================================================
+   NEW CARD — eFootball-style
+   Класс .pcard сохранён (на него завязаны селекторы в JS),
+   добавляем .ef-card для новых стилей.
+   ============================================================ */
+.pcard.ef-card{
+  /* перебиваем старый .pcard (display:flex, padding, border, ...) */
+  display:block !important;
+  background:transparent !important;
+  border:none !important;
+  border-radius:0 !important;
+  padding:0 !important;
+  min-height:0 !important;
+  box-shadow:none !important;
+  text-align:left !important;
+  overflow:visible !important;
+  gap:0 !important;
+  flex-direction:row !important;
+  align-items:stretch !important;
+  animation:none !important;
+  transform:perspective(700px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) !important;
+  transition:transform .18s ease-out !important;
+
+  position:relative;
+  width:15em;
+  aspect-ratio:5 / 7;
+  font-size:12px;
+  cursor:pointer;
+  user-select:none;
+  color:var(--text);
+  filter:drop-shadow(0 .6em 1em rgba(0,0,0,.55)) drop-shadow(0 0 1em var(--glow));
+  --cut:1.3em;
+  --rx:0deg; --ry:0deg;
+  --mx:50%;  --my:25%;
+}
+.pcard.ef-card::before,
+.pcard.ef-card::after{ content:none !important; display:none !important; }
+
+.ef-cut{
+  clip-path:polygon(
+    0 0,
+    calc(100% - var(--cut)) 0,
+    100% var(--cut),
+    100% 100%,
+    var(--cut) 100%,
+    0 calc(100% - var(--cut))
+  );
+}
+.ef-frame{ position:absolute; inset:0; background:var(--frame); z-index:0; }
+
+.ef-art{
+  --cut:1.1em;
+  position:absolute; inset:.24em; z-index:1; overflow:hidden;
+  background:
+    radial-gradient(ellipse at 66% 38%, var(--c3) 0%, transparent 58%),
+    linear-gradient(118deg, transparent 0 44%, rgba(255,255,255,.12) 44% 57%, transparent 57%),
+    linear-gradient(62deg,  transparent 0 60%, rgba(0,0,0,.25) 60% 78%, transparent 78%),
+    linear-gradient(160deg, var(--c1), var(--c2));
+}
+.ef-art::after{
+  content:""; position:absolute; left:0; right:0; bottom:0; height:32%;
+  background:linear-gradient(0deg, rgba(0,0,0,.6), transparent);
+}
+.ef-art::before{
+  content:""; position:absolute; left:0; top:0; bottom:0; width:36%;
+  background:var(--panel);
+  clip-path:polygon(0 0, 100% 0, 70% 100%, 0 100%);
+  z-index:1;
+}
+
+/* ---------- ЭФФЕКТЫ ---------- */
+.ef-fx{ position:absolute; inset:0; pointer-events:none; }
+.ef-fx-rays{
+  background:repeating-conic-gradient(from 0deg at 64% 40%, var(--accent) 0 5deg, transparent 5deg 16deg);
+  opacity:.22; animation:efSpin 50s linear infinite;
+  transform-origin:64% 40%; inset:-40%;
+}
+.ef-fx-sparks{
+  background-image:
+    radial-gradient(circle, var(--accent) 0 1.1px, transparent 2px),
+    radial-gradient(circle, #fff 0 .7px, transparent 1.5px);
+  background-size:3.2em 3.8em, 2.1em 2.6em;
+  background-position:0 0, 1.1em 1.4em;
+  opacity:.55; animation:efRise 8s linear infinite;
+}
+.ef-fx-streaks{
+  background:repeating-linear-gradient(100deg, transparent 0 .9em, var(--accent) .9em 1em, transparent 1em 2.6em);
+  opacity:.25; animation:efSlide 2.4s linear infinite;
+}
+.ef-fx-stripes{
+  background:repeating-linear-gradient(125deg, transparent 0 1.1em, var(--accent) 1.1em 1.4em);
+  opacity:.16;
+}
+@keyframes efSpin { to{ transform:rotate(360deg); } }
+@keyframes efRise { to{ background-position:0 -3.8em, 1.1em -1.2em; } }
+@keyframes efSlide{ to{ background-position:5.2em 0; } }
+
+/* ---------- ФОТО ---------- */
+.ef-photo{
+  position:absolute; z-index:3;
+  left:22%; top:-5%; width:77%; height:88%;
+  object-fit:contain; object-position:bottom center;
+  color:var(--accent);
+  filter:drop-shadow(0 .5em .6em rgba(0,0,0,.45)) drop-shadow(0 0 .9em var(--accent));
+  pointer-events:none;
+}
+
+/* ---------- ЛЕВАЯ КОЛОНКА ---------- */
+.ef-left{
+  position:absolute; z-index:4;
+  left:.24em; top:.24em; bottom:3.7em; width:31%;
+  padding:.9em 0 0 .7em;
+  display:flex; flex-direction:column;
+}
+.ef-rating{
+  font-size:3em; font-weight:900; font-style:italic; line-height:.9;
+  text-shadow:0 0 .5em var(--accent), 0 .06em 0 rgba(0,0,0,.35);
+}
+.ef-pos{
+  margin-top:.3em; font-size:1.05em; font-weight:800; letter-spacing:.06em;
+  display:inline-block; padding-bottom:.15em;
+  border-bottom:.14em solid var(--accent); align-self:flex-start;
+}
+.ef-team{
+  margin-top:.45em; font-size:.7em; font-weight:800; letter-spacing:.08em;
+  text-transform:uppercase; opacity:.75; align-self:flex-start;
+  max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.ef-stats{
+  list-style:none; padding:0; margin-top:auto;
+  display:flex; flex-direction:column; gap:.32em;
+}
+/* Статы выше 99 — золотое свечение */
+.ef-stats li.ef-stat-over b{
+  color:#ffd700;
+  text-shadow:
+    0 0 .5em #ffd700,
+    0 0 1em rgba(255,215,0,.7),
+    0 .06em 0 rgba(0,0,0,.4);
+  font-size:1.22em;
+}
+.ef-stats li.ef-stat-over{
+  background:linear-gradient(90deg, #ffd700 calc(var(--v) * 1%), rgba(255,255,255,.18) 0)
+             bottom / 100% .16em no-repeat;
+}
+.ef-stats li{
+  display:flex; justify-content:space-between; align-items:baseline;
+  width:88%; padding-bottom:.12em; font-size:.8em; line-height:1.1;
+  background:linear-gradient(90deg, var(--accent) calc(var(--v) * 1%), rgba(255,255,255,.18) 0)
+             bottom / 100% .12em no-repeat;
+}
+.ef-stats b{ font-size:1.15em; font-weight:900; font-style:italic; }
+.ef-stats span{ opacity:.85; letter-spacing:.04em; }
+
+/* ---------- ИМЯ ---------- */
+.ef-plate{
+  position:absolute; z-index:4;
+  left:1.1em; right:1.1em; bottom:1em;
+  height:2.2em; display:flex; align-items:center; justify-content:center;
+  background:var(--plate);
+  border-left:.3em solid var(--accent);
+  transform:skewX(-12deg);
+  box-shadow:0 .25em .6em rgba(0,0,0,.35);
+  padding:0 .8em;
+  overflow:hidden;
+}
+.ef-plate span{
+  transform:skewX(12deg);
+  font-size:1.05em; font-weight:900; font-style:italic;
+  text-transform:uppercase; letter-spacing:.05em;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  max-width:100%;
+}
+
+/* ---------- ТЕГ РЕДКОСТИ ---------- */
+.ef-tag{
+  position:absolute; z-index:5;
+  right:1.6em; top:.6em;
+  background:var(--accent); color:var(--ink);
+  font-size:.66em; font-weight:900; letter-spacing:.1em;
+  padding:.3em .9em; transform:skewX(-12deg);
+}
+.ef-tag span{ display:block; transform:skewX(12deg); }
+
+/* ---------- ФОЛЬГА ---------- */
+.ef-foil{
+  position:absolute; inset:0; z-index:6; pointer-events:none; overflow:hidden;
+  background:radial-gradient(circle at var(--mx) var(--my), rgba(255,255,255,.38), transparent 48%);
+  mix-blend-mode:soft-light;
+  opacity:0; transition:opacity .2s;
+}
+.pcard.ef-card.ef-live .ef-foil{ opacity:1; }
+.pcard.ef-card.ef-shine .ef-foil{ opacity:.9; mix-blend-mode:overlay; }
+.pcard.ef-card.ef-shine.ef-live .ef-foil{ opacity:1; }
+.pcard.ef-card.ef-shine .ef-foil::before{
+  content:""; position:absolute; inset:0;
+  background:linear-gradient(115deg, transparent 38%, rgba(255,255,255,.65) 50%, transparent 62%);
+  background-size:260% 100%;
+  animation:efShine 3.8s infinite;
+}
+@keyframes efShine{
+  from{ background-position:160% 0; }
+  to  { background-position:-110% 0; }
+}
+
+
+.ef-info{
+  position:absolute; z-index:8;
+  bottom:.35em; right:.35em;
+  width:1.6em; height:1.6em; border-radius:50%;
+  border:1px solid rgba(255,255,255,.4);
+  background:rgba(0,0,0,.55); color:#fff;
+  font-size:.78em; font-weight:900;
+  cursor:pointer; display:grid; place-items:center;
+  padding:0; line-height:1; transition:.2s;
+}
+.ef-info:hover{ background:var(--accent); color:var(--ink); transform:scale(1.1); }
+
+.ef-copies{
+  position:absolute; z-index:8;
+  top:2.4em; right:.6em;
+  background:rgba(0,0,0,.7); color:var(--accent);
+  font-size:.62em; font-weight:900;
+  padding:.15em .55em; border-radius:999px;
+  border:1px solid var(--accent); white-space:nowrap;
+}
+
+.ef-extra{
+  position:absolute; z-index:8;
+  bottom:3.4em; left:.35em;
+  background:rgba(0,0,0,.75); color:#fff;
+  font-size:.58em; font-weight:900;
+  padding:.22em .7em; border-radius:999px;
+  letter-spacing:.04em; white-space:nowrap;
+  border:1px solid rgba(255,255,255,.2);
+}
+.ef-extra.starter{ background:rgba(34,197,94,.85); color:#fff; }
+.ef-extra.bench{   background:rgba(245,158,11,.85); color:#1a1200; }
+.ef-extra.reserve{ background:rgba(100,116,139,.85); color:#fff; }
+.ef-extra.frag{    background:rgba(168,85,247,.85); color:#fff; }
+.ef-extra.frag.cant{ opacity:.5; }
+
+
+@media (max-width:760px){ .pcard.ef-card{ font-size:11px; } }
+@media (max-width:560px){ .pcard.ef-card{ font-size:9px;  } }
+@media (max-width:380px){ .pcard.ef-card{ font-size:8px;  } }
+
+
+.pgrid{ grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:14px; justify-items:center; }
+@media (max-width:560px){ .pgrid{ grid-template-columns:repeat(auto-fill, minmax(135px, 1fr)); gap:8px; } }
+
+
+@media (prefers-reduced-motion:reduce){
+  .pcard.ef-card .ef-fx,
+  .pcard.ef-card.ef-shine .ef-foil::before{ animation:none; }
+  .pcard.ef-card{ transition:none !important; }
+}
 </style>
 </head>
 <body>
@@ -2049,7 +2389,8 @@ body{
 <div class="toast" id="toast"></div>
 
 <!-- фото игроков, плейстайлов и клубов — те же, что на сайте ДФЛ -->
-<script src="photos.js"></script>
+ <script src="photos.js"></script>
+<script src="players-data.js"></script>
 <script>
 let FRIENDS = { my: [], incoming: [], outgoing: [], invites: [] };
 let FRIENDS_TAB = 'my';
@@ -2346,6 +2687,31 @@ function cardTier(p){
   if (b.startsWith('ny_')) return 'newyear';
   return rarityOf(p);
 }
+// ============================================================
+// CARD_VISUAL — палитры под тиры (eFootball-style)
+// ============================================================
+const CARD_VISUAL = {
+  common:   { label:'ОБЫЧНЫЙ', c1:'#6b4325', c2:'#2d1a0b', c3:'#a8744a', accent:'#ffd2a1', ink:'#2a1608', text:'#fff3e6',
+              frame:'linear-gradient(145deg,#e0a877,#7a4a26 50%,#c88b55)', panel:'rgba(0,0,0,.38)', plate:'rgba(30,15,5,.78)', glow:'transparent', fxType:'stripes' },
+  rare:     { label:'РЕДКИЙ', c1:'#7d8a94', c2:'#252d33', c3:'#c4ccd2', accent:'#ffffff', ink:'#10161a', text:'#f4f8fa',
+              frame:'linear-gradient(145deg,#ffffff,#8e9aa3 50%,#dfe5e9)', panel:'rgba(0,0,0,.35)', plate:'rgba(15,20,24,.78)', glow:'transparent', fxType:'stripes' },
+  epic:     { label:'ЭПИК', c1:'#5b2bd1', c2:'#0e0830', c3:'#2fa8ff', accent:'#8fe3ff', ink:'#06162e', text:'#ffffff',
+              frame:'linear-gradient(145deg,#c3adff,#3a1b9e 50%,#59c8ff)', panel:'rgba(5,0,30,.45)', plate:'rgba(8,4,40,.8)', glow:'rgba(100,140,255,.5)', fxType:'sparks', shine:true },
+  legend:   { label:'ЛЕГЕНДА', c1:'#c99a2e', c2:'#4d3606', c3:'#ffe27a', accent:'#fff2b0', ink:'#3a2a05', text:'#fffbe8',
+              frame:'linear-gradient(145deg,#fff1a8,#b8861b 50%,#f6d466)', panel:'rgba(40,25,0,.38)', plate:'rgba(40,26,0,.78)', glow:'rgba(255,200,60,.35)', fxType:'rays' },
+  icon:     { label:'ИКОНА', c1:'#0a8fd8', c2:'#031a33', c3:'#7ef0ff', accent:'#c9fbff', ink:'#02213b', text:'#ffffff',
+              frame:'linear-gradient(145deg,#f0feff,#1b7fb5 50%,#9ff3ff)', panel:'rgba(0,15,40,.45)', plate:'rgba(0,18,44,.8)', glow:'rgba(80,220,255,.5)', fxType:'streaks', shine:true },
+  gold:     { label:'ЗОЛОТОЙ МЯЧ', c1:'#1d1d1d', c2:'#000000', c3:'#d6a62c', accent:'#ffd45c', ink:'#1a1200', text:'#ffe9a8',
+              frame:'linear-gradient(145deg,#ffe48a,#7a5a10 45%,#ffcf4d)', panel:'rgba(0,0,0,.5)', plate:'rgba(0,0,0,.85)', glow:'rgba(255,200,60,.45)', fxType:'rays', shine:true },
+  meme:     { label:'МЕМ', c1:'#7a0f1a', c2:'#1a0305', c3:'#ff6b6b', accent:'#ff9b9b', ink:'#3a0608', text:'#fff5f5',
+              frame:'linear-gradient(145deg,#ffc4c4,#8a1a22 50%,#ff7a7a)', panel:'rgba(40,0,4,.5)', plate:'rgba(30,4,6,.85)', glow:'rgba(255,60,80,.5)', fxType:'sparks', shine:true },
+  origins:  { label:'ИСТОКИ', c1:'#5a4420', c2:'#1a1208', c3:'#c9a44c', accent:'#e0b870', ink:'#1a0f00', text:'#fff4dc',
+              frame:'linear-gradient(145deg,#f0d99a,#7a5a26 50%,#d4b46a)', panel:'rgba(20,14,4,.5)', plate:'rgba(20,14,4,.85)', glow:'rgba(201,164,76,.4)', fxType:'stripes' },
+  newyear:  { label:'НОВЫЙ ГОД', c1:'#0f6b86', c2:'#041a2b', c3:'#9ff3ff', accent:'#d9fbff', ink:'#05283a', text:'#ffffff',
+              frame:'linear-gradient(145deg,#ffffff,#3aa3c4 50%,#bff6ff)', panel:'rgba(0,20,40,.45)', plate:'rgba(0,22,40,.8)', glow:'rgba(150,240,255,.55)', fxType:'sparks', shine:true },
+  pro:      { label:'ПРОФ', c1:'#5a0a3a', c2:'#1a0210', c3:'#ff2d95', accent:'#ff7ab8', ink:'#2a0416', text:'#fff0f8',
+              frame:'linear-gradient(145deg,#ffd0ea,#a31564 50%,#ff5cb0)', panel:'rgba(30,0,16,.5)', plate:'rgba(30,2,18,.85)', glow:'rgba(255,45,149,.5)', fxType:'rays', shine:true },
+};
 function sellValue(p){ return SELL_VALUE[rarityOf(p)]; }
 function buyCost(p){
   const o=CONFIG.prices&&CONFIG.prices[baseId(p.id)];
@@ -2357,79 +2723,29 @@ function onSale(p){ return buyCost(p)>0; }
 // ============================================================
 // ATTRS
 // ============================================================
-function seedFromId(id){ let h=0; for(let i=0;i<id.length;i++){ h=((h<<5)-h)+id.charCodeAt(i); h=h&h; } return Math.abs(h); }
-function clamp(v){ return Math.max(1,Math.min(99,v)); }
-function genAttrs(p){
-  const seed = seedFromId(p.id);
-  const rn = (n) => { const x = Math.sin(seed*999 + n*37) * 10000; return x - Math.floor(x); };
+// ============================================================
+// ATTRS — захардкожены в players-data.js
+// ============================================================
+function defaultAttrs(p){
   const r = p.rating;
-  const MAX = 199;
-
-  let attrs;
-
-  if (p.pos === 'GK') {
-    attrs = {
-      ref: Math.round(r + rn(1)*6 - 2),
-      div: Math.round(r + rn(2)*6 - 2),
-      han: Math.round(r + rn(3)*6 - 3),
-      kic: Math.round(r + rn(4)*8 - 4),
-      spd: Math.round(r + rn(5)*10 - 5),
-      pos: Math.round(r + rn(6)*6 - 2)
-    };
-  } else {
-    const posMod = {
-      FW: { fin: 8, sho: 6, pas: -2, dri: 4, def: -10, phy: 2, spd: 6 },
-      SUB: { fin: 8, sho: 6, pas: -2, dri: 4, def: -10, phy: 2, spd: 6 },
-      MF: { fin: -2, sho: 0, pas: 8, dri: 6, def: 2, phy: -2, spd: 2 },
-      DF: { fin: -10, sho: -6, pas: 2, dri: -4, def: 10, phy: 8, spd: -2 }
-    }[p.pos] || {};
-
-    const v = (k, n) => Math.round(r + (posMod[k] || 0) + rn(n)*8 - 4);
-    attrs = {
-      fin: v('fin', 1),
-      sho: v('sho', 2),
-      pas: v('pas', 3),
-      dri: v('dri', 4),
-      def: v('def', 5),
-      phy: v('phy', 6),
-      spd: v('spd', 7)
-    };
+  if (p.pos === 'GK'){
+    return { ref: r+2, div: r+1, han: r-1, kic: r-2, spd: r-4, pos: r+3 };
   }
-
-  // === ВЫРАВНИВАНИЕ: среднее = рейтинг ===
-  const keys = Object.keys(attrs);
-  const sum = keys.reduce((s, k) => s + attrs[k], 0);
-  const diff = r - sum / keys.length;
-
-  const shifted = {};
-  keys.forEach(k => {
-    shifted[k] = Math.round(attrs[k] + diff);
-    shifted[k] = Math.max(1, Math.min(MAX, shifted[k]));
-  });
-
-  // Точная коррекция, пока среднее ≠ рейтинг
-  let newSum = keys.reduce((s, k) => s + shifted[k], 0);
-  let target = Math.round(r * keys.length);
-  let guard = 0;
-  while (newSum < target && guard++ < 100) {
-    const k = keys.filter(k => shifted[k] < MAX).sort((a, b) => shifted[b] - shifted[a])[0];
-    if (!k) break;
-    shifted[k]++;
-    newSum++;
-  }
-  guard = 0;
-  while (newSum > target && guard++ < 100) {
-    const k = keys.filter(k => shifted[k] > 1).sort((a, b) => shifted[a] - shifted[b])[0];
-    if (!k) break;
-    shifted[k]--;
-    newSum--;
-  }
-
-  return shifted;
+  const mod = {
+    FW:  { fin: 8, sho: 6, pas: -2, dri: 4, def: -10, phy: 2, spd: 6 },
+    SUB: { fin: 8, sho: 6, pas: -2, dri: 4, def: -10, phy: 2, spd: 6 },
+    MF:  { fin: -2, sho: 0, pas: 8, dri: 6, def: 2, phy: -2, spd: 2 },
+    DF:  { fin: -10, sho: -6, pas: 2, dri: -4, def: 10, phy: 8, spd: -2 }
+  }[p.pos] || {};
+  const m = (k) => Math.max(1, r + (mod[k] || 0)); // без верхнего капа
+  return { fin: m('fin'), sho: m('sho'), pas: m('pas'), dri: m('dri'),
+           def: m('def'), phy: m('phy'), spd: m('spd') };
 }
-function attrClass(v){ return v>=75?'high':v>=55?'mid':'low'; }
-ALL_PLAYERS.forEach(p=>{ p.attrs=genAttrs(p); });
 
+ALL_PLAYERS.forEach(p => {
+  const d = window.PLAYER_DATA && window.PLAYER_DATA[p.id];
+  p.attrs = d ? { ...d } : defaultAttrs(p);
+});
 // ============================================================
 // CAMPAIGN — составы соперников = игроки команд ДФЛ
 // ============================================================
@@ -2517,7 +2833,7 @@ let CURRENT_STAGE = null;
 let CURRENT_TACTICS = {style:'attack',press:'medium'};
 let PICK_SLOT = null;
 let FRAG_FILTER = 'all';
-const TCLS = ['t-common','t-rare','t-epic','t-legend','t-icon','t-meme','t-gold','t-origins','t-pro'];
+const TCLS = ['t-common','t-rare','t-epic','t-legend','t-icon','t-meme','t-gold','t-origins','t-pro','t-newyear'];
 
 function defaultState(){ return {ver:SAVE_VERSION,savedAt:0,coins:400,fragments:0,fragmentsMemory:0,owned:[...STARTER_SQUAD],dupes:{},custom:{},starters:[...STARTER_SQUAD],bench:[],history:[],campaignProgress:0,campaignResults:{},teamName:'',originsDone:{},originsQuizDone:false,originsQuizIdx:0,originsQuizScore:0,
   nyCellsOpened:[], nyLastOpenDay:'', nyZaharovObtained:false
@@ -3720,15 +4036,11 @@ function renderOpponentSquad(stage){
   }).filter(Boolean);
 
   const hasGk = players.some(x => x.p.pos === 'GK');
-  const cards = players.map(({ p, eff }) => {
-    const tier = cardTier(p);
-    return `<div class="opp-card t-${tier}" data-info="${p.id}" title="${escapeHtml(p.name)}">
-      <div class="opp-ovr">${eff}</div>
-      <div class="opp-photo"><span>${p.icon || '⚽'}</span>${photoImg(p.id)}</div>
-      <div class="opp-name">${shortName(p)}</div>
-      <div class="opp-pos">${posRu(p.pos)}</div>
-    </div>`;
-  }).join('');
+  const cards = players.map(({ p, eff }) =>
+    `<div class="opp-card-wrap" data-info="${p.id}" title="${escapeHtml(p.name)}">
+      ${playerCard(p, null, {size: 'xs', ratingOverride: eff})}
+    </div>`
+  ).join('');
 
   const count = players.length;
   const word = count === 1 ? 'игрок' : (count < 5 ? 'игрока' : 'игроков');
@@ -3737,9 +4049,6 @@ function renderOpponentSquad(stage){
     <div class="opp-squad-grid">${cards}</div>
     ${hasGk ? '' : '<div class="opp-warn">⚠️ Вратаря нет — в воротах полевой игрок</div>'}`;
 }
-function getMyAvg(){ const s=STATE.starters.filter(Boolean).map(pid=>PLAYER_MAP[pid]).filter(Boolean); if(!s.length)return 0; return Math.round(s.reduce((a,p)=>a+p.rating,0)/s.length); }
-function getOppAvg(stage){ const b=STAGE_BONUS[stage.difficulty]||STAGE_BONUS.medium; const ps=stage.players.map(pid=>PLAYER_MAP[pid]).filter(Boolean); if(!ps.length)return 70; return Math.round(ps.reduce((a,p)=>a+Math.max(50,Math.min(120,p.rating+b.ratingShift)),0)/ps.length); }
-
 // ============================================================
 // MATCH START
 // ============================================================
@@ -4121,13 +4430,11 @@ function showPenaltyKickerChoice(A, D, mode) {
   modal.innerHTML = `
     <div class="panel" style="max-width:420px">
       <div class="tactic-title">🎯 Пенальти! Кто бьёт?</div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;margin-bottom:14px" id="pen-pool">
-        ${pool.map(p=>`<div class="ht-card t-${cardTier(p)}" data-pid="${p.id}">
-          <div class="ht-card-photo">${p.icon||'⚽'}${photoImg(p.id)}</div>
-          <div class="ht-card-name">${shortName(p)}</div>
-          <div class="ht-card-meta">⭐${p.rating}</div>
-        </div>`).join('')}
-      </div>
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(85px,1fr));gap:8px;margin-bottom:14px" id="pen-pool">
+  ${pool.map(p=>`<div class="pick-card" data-pid="${p.id}">
+    ${playerCard(p, null, {size:'xs'})}
+  </div>`).join('')}
+</div>
       <div style="display:flex;gap:12px;margin-bottom:16px;justify-content:center">
         <button class="btn btn-ghost" id="pen-left" style="font-size:1.5rem;padding:20px 30px">← Влево</button>
         <button class="btn btn-ghost" id="pen-right" style="font-size:1.5rem;padding:20px 30px">Вправо →</button>
@@ -4139,15 +4446,15 @@ function showPenaltyKickerChoice(A, D, mode) {
   let chosen = null;
   let chosenDir = null;
 
-  modal.querySelectorAll('.ht-card').forEach(el => {
-    el.onclick = () => {
-      chosen = pool.find(p=>p.id===el.dataset.pid);
-      modal.querySelectorAll('.ht-card').forEach(x=>x.style.borderColor='');
-      el.style.borderColor = '#22c55e';
-      sfxClick();
-      if (chosenDir) lockChoice();
-    };
-  });
+modal.querySelectorAll('.pick-card').forEach(el => {
+  el.onclick = () => {
+    chosen = pool.find(p=>p.id===el.dataset.pid);
+    modal.querySelectorAll('.pick-card').forEach(x=>x.classList.remove('picked'));
+    el.classList.add('picked');
+    sfxClick();
+    if (chosenDir) lockChoice();
+  };
+});
 
   const selectDir = (dir) => {
     chosenDir = dir;
@@ -4162,7 +4469,7 @@ function showPenaltyKickerChoice(A, D, mode) {
   modal.querySelector('#pen-right').onclick = () => { sfxClick(); selectDir('right'); };
 
   function lockChoice() {
-    modal.querySelectorAll('button, .ht-card').forEach(el => el.style.pointerEvents = 'none');
+    modal.querySelectorAll('button, .pick-card').forEach(el => el.style.pointerEvents = 'none');
 
     PENALTY_DUEL.shooterId = chosen.id;
     PENALTY_DUEL.kickerDir = chosenDir;
@@ -4326,13 +4633,11 @@ function askFreekickChoice(A,D){
   modal.innerHTML = `
     <div class="panel" style="max-width:480px">
       <div class="tactic-title">🎯 Штрафной. Кто исполнит?</div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;margin-bottom:14px">
-        ${pool.map(p=>`<div class="ht-card t-${cardTier(p)}" data-pid="${p.id}">
-          <div class="ht-card-photo">${p.icon||'⚽'}${photoImg(p.id)}</div>
-          <div class="ht-card-name">${shortName(p)}</div>
-          <div class="ht-card-meta">⭐${p.rating} · sho ${p.attrs.sho}</div>
-        </div>`).join('')}
-      </div>
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(85px,1fr));gap:8px;margin-bottom:14px">
+  ${pool.map(p=>`<div class="pick-card" data-pid="${p.id}">
+    ${playerCard(p, null, {size:'xs'})}
+  </div>`).join('')}
+</div>
       <div style="display:flex;gap:10px">
         <button class="btn btn-ghost" id="fk-cross" disabled>↗ Разыграть</button>
         <button class="btn btn-primary" id="fk-shoot" disabled>🎯 Бить</button>
@@ -4340,17 +4645,16 @@ function askFreekickChoice(A,D){
     </div>`;
   document.body.appendChild(modal);
 
-  let chosen = null;
-  modal.querySelectorAll('.ht-card').forEach(el => {
-    el.onclick = () => {
-      chosen = pool.find(p=>p.id===el.dataset.pid);
-      modal.querySelectorAll('.ht-card').forEach(x=>x.style.borderColor='');
-      el.style.borderColor = '#22c55e';
-      modal.querySelector('#fk-cross').disabled = false;
-      modal.querySelector('#fk-shoot').disabled = false;
-      sfxClick();
-    };
-  });
+modal.querySelectorAll('.pick-card').forEach(el => {
+  el.onclick = () => {
+    chosen = pool.find(p=>p.id===el.dataset.pid);
+    modal.querySelectorAll('.pick-card').forEach(x=>x.classList.remove('picked'));
+    el.classList.add('picked');
+    modal.querySelector('#fk-cross').disabled = false;
+    modal.querySelector('#fk-shoot').disabled = false;
+    sfxClick();
+  };
+});
 
   modal.querySelector('#fk-shoot').onclick = () => {
     if (!chosen) return;
@@ -4388,27 +4692,25 @@ function askPenaltyChoice(A,D){
   modal.innerHTML = `
     <div class="panel" style="max-width:420px">
       <div class="tactic-title">🎯 Пенальти! Кто бьёт?</div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;margin-bottom:14px">
-        ${pool.map(p=>`<div class="ht-card t-${cardTier(p)}" data-pid="${p.id}">
-          <div class="ht-card-photo">${p.icon||'⚽'}${photoImg(p.id)}</div>
-          <div class="ht-card-name">${shortName(p)}</div>
-          <div class="ht-card-meta">⭐${p.rating} · fin ${p.attrs.fin}</div>
-        </div>`).join('')}
-      </div>
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(85px,1fr));gap:8px;margin-bottom:14px">
+  ${pool.map(p=>`<div class="pick-card" data-pid="${p.id}">
+    ${playerCard(p, null, {size:'xs'})}
+  </div>`).join('')}
+</div>
       <button class="btn btn-primary btn-block" id="pen-go" disabled>Ударить</button>
     </div>`;
   document.body.appendChild(modal);
 
   let chosen = null;
-  modal.querySelectorAll('.ht-card').forEach(el => {
-    el.onclick = () => {
-      chosen = pool.find(p=>p.id===el.dataset.pid);
-      modal.querySelectorAll('.ht-card').forEach(x=>x.style.borderColor='');
-      el.style.borderColor = '#22c55e';
-      modal.querySelector('#pen-go').disabled = false;
-      sfxClick();
-    };
-  });
+modal.querySelectorAll('.pick-card').forEach(el => {
+  el.onclick = () => {
+    chosen = pool.find(p=>p.id===el.dataset.pid);
+    modal.querySelectorAll('.pick-card').forEach(x=>x.classList.remove('picked'));
+    el.classList.add('picked');
+    modal.querySelector('#pen-go').disabled = false;
+    sfxClick();
+  };
+});
 
   modal.querySelector('#pen-go').onclick = () => {
     if (!chosen) return;
@@ -4632,12 +4934,22 @@ function addHalftimePanel(){
         ${remaining>0?`
           <div class="ht-hint">Тапни игрока на поле (красный), затем со скамейки (зелёный). Затем «Заменить». Вратаря меняют только на вратаря. Игрок со скамейки выходит со 100% выносливости.</div>
           <div style="font-size:.66rem;font-weight:900;color:var(--muted);margin-bottom:6px;letter-spacing:1px">НА ПОЛЕ</div>
-          <div class="ht-cards" id="ht-starters">${MY.team.map((p,i)=>{
-            const v=Math.round(MY.sta[p.id]); const c=v>=60?'hi':v>=30?'mid':'lo';
-            return `<div class="ht-card t-${cardTier(p)}" data-ht-starter="${i}"><div class="ht-card-photo">${p.icon||'⚽'}${photoImg(p.id)}</div><div class="ht-card-name">${shortName(p)}</div><div class="ht-card-meta">⭐${p.rating} · ${posRu(p.pos)}</div><div class="ht-fatigue"><div class="sta-fill ${c}" style="width:${v}%;height:3px"></div></div><div class="ht-card-meta" style="font-size:.52rem">выносл. ${v}%</div></div>`;
-          }).join('')}</div>
+<div class="ht-cards" id="ht-starters">${MY.team.map((p,i)=>{
+  const v=Math.round(MY.sta[p.id]); const c=v>=60?'hi':v>=30?'mid':'lo';
+  return `<div class="ht-card-slot" data-ht-starter="${i}">
+    ${playerCard(p, null, {size:'xs'})}
+    <div class="ht-fatigue"><div class="sta-fill ${c}" style="width:${v}%;height:3px"></div></div>
+    <div class="ht-card-meta" style="font-size:.52rem;text-align:center">выносл. ${v}%</div>
+  </div>`;
+}).join('')}</div>
           <div style="font-size:.66rem;font-weight:900;color:var(--muted);margin:12px 0 6px;letter-spacing:1px">СКАМЕЙКА</div>
-          <div class="ht-cards" id="ht-bench">${benchPool.length?benchPool.map((p,i)=>`<div class="ht-card t-${cardTier(p)}" data-ht-bench="${i}"><div class="ht-card-photo">${p.icon||'⚽'}${photoImg(p.id)}</div><div class="ht-card-name">${shortName(p)}</div><div class="ht-card-meta">⭐${p.rating} · ${posRu(p.pos)}</div><div class="ht-card-meta" style="font-size:.52rem">выносл. 100%</div></div>`).join(''):'<div class="ht-card-meta" style="grid-column:1/-1;text-align:center;padding:8px">Скамейка пуста</div>'}</div>
+          <div class="ht-cards" id="ht-bench">${benchPool.length
+  ? benchPool.map((p,i)=>`<div class="ht-card-slot" data-ht-bench="${i}">
+      ${playerCard(p, null, {size:'xs'})}
+      <div class="ht-card-meta" style="font-size:.52rem;text-align:center">выносл. 100%</div>
+    </div>`).join('')
+  : '<div class="ht-card-meta" style="grid-column:1/-1;text-align:center;padding:8px">Скамейка пуста</div>'}
+</div>
           <div class="ht-sel-info" id="ht-sel">Выбери пару</div>
           <button class="ht-sub-btn" id="ht-submit" disabled>🔄 Заменить</button>
         `:`<div class="ht-hint" style="text-align:center">Все замены использованы</div>`}
@@ -4724,7 +5036,7 @@ if (!IS_HOST) {
     const btn0 = hs.querySelector('#ht-continue');
     if (btn0) { btn0.textContent = '⏳ Ждём соперника...'; btn0.disabled = true; }
     hs.querySelectorAll('.ht-tactic-btn').forEach(b => b.disabled = true);
-    hs.querySelectorAll('.ht-card').forEach(c => c.style.pointerEvents = 'none');
+    hs.querySelectorAll('.ht-card-slot').forEach(c => c.style.pointerEvents = 'none');
     const sb0 = hs.querySelector('#ht-submit');
     if (sb0) sb0.disabled = true;
   }
@@ -4748,7 +5060,7 @@ if (!IS_HOST) {
     continueBtn.textContent = '⏳ Ждём соперника...';
     continueBtn.disabled = true;
     hs.querySelectorAll('.ht-tactic-btn').forEach(b => b.disabled = true);
-    hs.querySelectorAll('.ht-card').forEach(c => c.style.pointerEvents = 'none');
+    hs.querySelectorAll('.ht-card-slot').forEach(c => c.style.pointerEvents = 'none');
     const sbBtn = hs.querySelector('#ht-submit');
     if (sbBtn) sbBtn.disabled = true;
 
@@ -5450,30 +5762,34 @@ function setupSquad(){
   });
 }
 function renderSquad(){
-  updateSquadOvr(); 
+  updateSquadOvr();
   document.querySelectorAll('#pitch .slot').forEach(el=>{
-    const idx=parseInt(el.dataset.slot);
-    const label=el.querySelector('.slot-label'); const labelText=label?label.textContent:'';
-    const pid=STATE.starters[idx];
-    TCLS.forEach(c=>el.classList.remove(c));
-    if(pid&&PLAYER_MAP[pid]){
-      const p=PLAYER_MAP[pid];
-      el.classList.add('filled','t-'+cardTier(p));
-      el.innerHTML=`<span class="slot-label">${labelText}</span><div class="sp"><span>${p.icon||'⚽'}</span>${photoImg(pid)}</div><div class="sn">${shortName(p)}</div><div class="sr">${p.rating} ${posRu(p.pos)}</div>`;
+    const idx = parseInt(el.dataset.slot);
+    const label = el.querySelector('.slot-label');
+    const labelText = label ? label.textContent : '';
+    const pid = STATE.starters[idx];
+    el.classList.remove('filled','has-card');
+    if (pid && PLAYER_MAP[pid]){
+      const p = PLAYER_MAP[pid];
+      el.classList.add('filled','has-card');
+      el.innerHTML = `<span class="slot-label">${labelText}</span>` +
+                     playerCard(p, null, {size:'xs'});
     } else {
-      el.classList.remove('filled');
-      el.innerHTML=`<span class="slot-label">${labelText}</span><div style="font-size:1.6rem">+</div>`;
+      el.innerHTML = `<span class="slot-label">${labelText}</span><div style="font-size:1.6rem">+</div>`;
     }
   });
-  const bc=$('bench-slots'); let h='';
-  for(let i=0;i<3;i++){
-    const pid=STATE.bench[i];
-    if(pid&&PLAYER_MAP[pid]){
-      const p=PLAYER_MAP[pid];
-      h+=`<div class="bench-slot filled t-${cardTier(p)}" data-bench-slot="${i}"><div class="bp"><span>${p.icon||'⚽'}</span>${photoImg(pid)}</div><div class="bn">${shortName(p)}</div><div class="br">${p.rating}</div></div>`;
-    } else { h+=`<div class="bench-slot" data-bench-slot="${i}">+</div>`; }
+
+  const bc = $('bench-slots'); let h = '';
+  for (let i = 0; i < 3; i++){
+    const pid = STATE.bench[i];
+    if (pid && PLAYER_MAP[pid]){
+      const p = PLAYER_MAP[pid];
+      h += `<div class="bench-slot has-card" data-bench-slot="${i}">${playerCard(p, null, {size:'xs'})}</div>`;
+    } else {
+      h += `<div class="bench-slot" data-bench-slot="${i}">+</div>`;
+    }
   }
-  bc.innerHTML=h;
+  bc.innerHTML = h;
 }
 function openPickModal(){
   if(!PICK_SLOT)return;
@@ -5553,34 +5869,83 @@ function setupPick(){
 }
 
 // ============================================================
-// PLAYER CARD — фото и иконки плейстайлов как на сайте ДФЛ
+// PLAYER CARD
 // ============================================================
-function playerCard(p,extra,opts){
-  extra=extra||''; opts=opts||{};
-  const cls=cardTier(p);
-  const badge=extra?`<div class="badge ${extra.cls}">${extra.label}</div>`:'';
-  const infoBtn=opts.showInfo?`<button class="info-btn" data-info="${p.id}" title="Подробнее">i</button>`:'';
-  let copies='';
-  if(opts.owned) copies=`<div class="copies">✓ ×${opts.owned}</div>`;
-  else if(opts.copies&&opts.copies>1) copies=`<div class="copies">×${opts.copies}</div>`;
-  const styles=(p.playstyles&&p.playstyles.length)
-    ?`<div class="styles">${p.playstyles.slice(0,4).map(s=>{
-        const silver=(p.playstyleColors&&p.playstyleColors[s])==='silver';
-        return `<span class="style-dot ${silver?'silver':''}" title="${PLAYSTYLE_DESC[s]?PLAYSTYLE_DESC[s].name:s}">${psImg(s)||(silver?'⚪':'⭐')}</span>`;
-      }).join('')}</div>`
-    :'<div class="styles"></div>';
-  return `<div class="pcard ${cls}" data-pid="${p.id}">
-    <div class="ovr"><div class="ovr-num">${p.rating}</div><div class="ovr-pos">${posRu(p.pos)}</div></div>
-    ${infoBtn}${copies}
-    <div class="photo"><span>${p.icon||'⚽'}</span>${photoImg(p.id)}</div>
-    <div class="name">${p.name}</div>
-    <div class="team">${p.team}</div>
-    ${p.custom?'<div class="special">★ ОСОБАЯ</div>':''}
-    ${styles}
-    ${badge}
+const EF_SILHOUETTE = `
+<svg class="ef-photo" viewBox="0 0 100 120" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+  <defs><linearGradient id="efSil" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#000" stop-opacity=".78"/><stop offset="1" stop-color="#000" stop-opacity=".4"/>
+  </linearGradient></defs>
+  <circle cx="50" cy="36" r="24" fill="url(#efSil)" stroke="currentColor" stroke-opacity=".55" stroke-width="1"/>
+  <path d="M6 120c2-36 22-52 44-52s42 16 44 52z" fill="url(#efSil)" stroke="currentColor" stroke-opacity=".55" stroke-width="1"/>
+</svg>`;
+
+const EF_STATS_FIELD = [
+  ['СКР','spd'], ['УДР','sho'], ['ПАС','pas'],
+  ['ОБВ','dri'], ['ЗАЩ','def'], ['ФИЗ','phy']
+];
+const EF_STATS_GK = [
+  ['РЕА','ref'], ['БРО','div'], ['РУК','han'],
+  ['УДР','kic'], ['СКР','spd'], ['ПОЗ','pos']
+];
+
+function playerCard(p, extra, opts){
+  extra = extra || ''; opts = opts || {};
+  const tier = cardTier(p);
+  const V = CARD_VISUAL[tier] || CARD_VISUAL.common;
+  const isGK = p.pos === 'GK';
+  const statMap = isGK ? EF_STATS_GK : EF_STATS_FIELD;
+
+  const statsHTML = statMap.map(([label, key]) => {
+    const raw = (p.attrs && p.attrs[key] != null) ? p.attrs[key] : p.rating;
+    const barPct = Math.max(0, Math.min(100, raw));
+    const over = raw > 99 ? 'ef-stat-over' : '';
+    return `<li class="${over}" style="--v:${barPct}"><span>${label}</span><b>${raw}</b></li>`;
+  }).join('');
+
+  const photoUrl = photoOf(p.id);
+  const photoHTML = photoUrl
+    ? `<img class="ef-photo" src="${photoUrl}" alt="" onerror="this.style.display='none'">`
+    : EF_SILHOUETTE;
+
+  const fxClass = V.fxType && V.fxType !== 'none' ? `ef-fx-${V.fxType}` : '';
+  const shineClass = V.shine ? 'ef-shine' : '';
+  const sizeClass = opts.size ? ` ef-card--${opts.size}` : '';
+
+  const badgeHTML = extra ? `<div class="ef-extra ${extra.cls || ''}">${extra.label}</div>` : '';
+  const infoBtn = opts.showInfo
+    ? `<button class="ef-info" data-info="${p.id}" title="Подробнее" type="button">i</button>`
+    : '';
+
+  let copies = '';
+  if (opts.owned) copies = `<div class="ef-copies">✓ ×${opts.owned}</div>`;
+  else if (opts.copies && opts.copies > 1) copies = `<div class="ef-copies">×${opts.copies}</div>`;
+
+  const styleVars =
+    `--c1:${V.c1};--c2:${V.c2};--c3:${V.c3};--accent:${V.accent};` +
+    `--ink:${V.ink};--text:${V.text};--frame:${V.frame};--panel:${V.panel};` +
+    `--plate:${V.plate};--glow:${V.glow};`;
+
+  const posShort = posRu(p.pos);
+  const teamShort = p.team === 'PRO' ? 'PRO' : String(p.team || '').toUpperCase();
+  const displayRating = opts.ratingOverride != null ? opts.ratingOverride : p.rating;
+
+  return `<div class="pcard ef-card${sizeClass} ${tier} ${shineClass}" data-pid="${p.id}" style="${styleVars}">
+    <div class="ef-frame ef-cut"></div>
+    <div class="ef-art ef-cut">${fxClass ? `<div class="ef-fx ${fxClass}"></div>` : ''}</div>
+    ${photoHTML}
+    <div class="ef-left">
+      <div class="ef-rating">${displayRating}</div>
+      <div class="ef-pos">${posShort}</div>
+      <div class="ef-team">${teamShort}</div>
+      <ul class="ef-stats">${statsHTML}</ul>
+    </div>
+    <div class="ef-plate"><span>${p.name}</span></div>
+    <div class="ef-tag"><span>${V.label}</span></div>
+    <div class="ef-foil ef-cut"></div>
+    ${infoBtn}${copies}${badgeHTML}
   </div>`;
 }
-
 // ============================================================
 // PLAYER DETAIL
 // ============================================================
@@ -6258,63 +6623,38 @@ function isNewYearCard(p){
   return String(p.id).startsWith('ny_');
 }
 function showFinal(idx, withFx){
-  
   packClearTimers();
-  const item = PACK.list[idx]; 
-  if(!item) return;
-  
-const p = item.p; 
-const cfg = fxCfg(p); 
-const slot = $('pack-slot');
-const isNy = String(p.id).startsWith('ny_');
-const snowy = isNy;                                 
-const pos = POS_LABELS[p.pos] || {label:p.pos, icon:'⚽'};
-const isGold = !!p.goldEvent && !isNy;                
-const isPro = !!p.pro;
-  
+  const item = PACK.list[idx];
+  if (!item) return;
+
+  const p = item.p;
+  const cfg = fxCfg(p);
+  const slot = $('pack-slot');
+  const isNy = String(p.id).startsWith('ny_');
+  const snowy = isNy;
+  const isGold = !!p.goldEvent && !isNy;
+  const isPro = !!p.pro;
+
   const badge = item.isNew
     ? `<div class="rev-badge new">✨ НОВЫЙ ИГРОК</div>`
     : `<div class="rev-badge dup">🔁 Дубликат · обмен: +${sellValue(p)} 🧩</div>`;
-  
-  slot.style.opacity = '1';
-  
-  if (isPro) {
-    slot.innerHTML = `<div class="rev-final pro ${cfg.top?'holo':''}">
-      <div class="rev-final-photo"><span>${p.icon||'⚡'}</span>${photoImg(p.id)}</div>
-      <div class="rev-final-name">${p.name}</div>
-      <div class="rev-final-pos">${pos.label}</div>
-      <div class="rev-final-rating">⭐ ${p.rating}</div>
-      <div class="rev-final-team">🔥 ПРОФ. ФУТБОЛИСТ</div>
-      ${badge}
-    </div>`;
-  } else if (isGold) {
-    slot.innerHTML = `
-      <div class="rev-gold-bg">
-        <div class="rev-gold-glow"></div>
-      </div>
-      <div class="rev-final gold ${cfg.top?'holo':''}">
-        <div class="rev-final-photo" style="border-color:#fff;box-shadow:0 0 40px #ffd700, 0 0 80px rgba(255,215,0,.6)">
-          <span>${p.icon||'🏅'}</span>${photoImg(p.id)}
-        </div>
-        <div class="rev-final-name" style="color:#fff;text-shadow:0 0 20px #ffd700,0 0 40px #f59e0b">${p.name}</div>
-        <div class="rev-final-pos" style="color:#fff8e1">${pos.label}</div>
-        <div class="rev-final-rating" style="background:linear-gradient(135deg,#ffd700,#f59e0b);color:#3a1e00;font-size:1.5rem;font-weight:900;box-shadow:0 0 30px #ffd700">⭐ ${p.rating}</div>
-        <div class="rev-final-team" style="color:#fff8e1">🏅 ЗОЛОТОЙ МЯЧ</div>
-        ${badge}
-      </div>
-    `;
-  } else {
-    slot.innerHTML = `<div class="rev-final ${cardTier(p)} ${cfg.top?'holo':''}${snowy?' snowy':''}">
-      <div class="rev-final-photo"><span>${p.icon||'⚽'}</span>${photoImg(p.id)}</div>
-      <div class="rev-final-name">${p.name}</div>
-      <div class="rev-final-pos">${pos.label}</div>
-      <div class="rev-final-rating">⭐ ${p.rating}</div>
-      <div class="rev-final-team">${p.team}</div>
-      ${badge}
-    </div>`;
-  }
 
-  // снег на оверлее для новогодних карточек
+  slot.style.opacity = '1';
+  slot.innerHTML = `
+    <div class="rev-card-wrap">
+      ${playerCard(p, null, {size: 'lg'})}
+      ${badge}
+    </div>`;
+
+  // Золотой фон-свечение
+  if (isGold) {
+    const bg = document.createElement('div');
+    bg.className = 'rev-gold-bg';
+    bg.innerHTML = '<div class="rev-gold-glow"></div>';
+    document.body.appendChild(bg);
+    setTimeout(() => { try { bg.remove(); } catch(e){} }, 8000);
+  }
+  // Снег для новогодних
   if (snowy) {
     const layer = document.createElement('div');
     layer.className = 'snow-layer';
@@ -6322,45 +6662,35 @@ const isPro = !!p.pro;
     snowBurst(140, 5);
     setTimeout(() => { try { layer.remove(); } catch(e){} }, 7000);
   }
-  
-  setDot(PACK.steps-1);
+
+  setDot(PACK.steps - 1);
   $('pack-skip').style.display = 'none';
-  
-  setDot(PACK.steps-1);
-  $('pack-skip').style.display = 'none';
-  
-    if(withFx){
+
+  if (withFx) {
     if (isPro) {
       shock(slot, '#ff2d95', 3);
       particles(slot, 100, ['#ff2d95','#fff','#ff5cf4']);
-      goldConfetti(80);
-      flash();
-      sfxBoom();
+      goldConfetti(80); flash(); sfxBoom();
       vib([100,50,100,50,200]);
     } else if (isGold) {
       shock(slot, '#ffd700', 3);
       particles(slot, 120, ['#ffd700','#fff','#f59e0b','#ffed4e']);
-      goldConfetti(100);
-      flash();
-      sfxBoom();
-      vib([100, 50, 100, 50, 200]);
-    } else if(cfg.top){
+      goldConfetti(100); flash(); sfxBoom();
+      vib([100,50,100,50,200]);
+    } else if (cfg.top) {
       addRays(slot, cfg.rays);
       shock(slot, cfg.main, 2);
       particles(slot, 80, cfg.colors);
       flash();
-      confetti(cfg.tier==='icon' ? 120 : 70, cfg.colors);
+      confetti(cfg.tier === 'icon' ? 120 : 70, cfg.colors);
       vib([60,40,60,40,100]);
-    } else if(cfg.epic){
+    } else if (cfg.epic) {
       shock(slot, cfg.main, 1);
       particles(slot, 30, cfg.colors);
     }
-  } else {
-    if (isPro || isGold) { /* лучи уже в фоне */ }
-    else if(cfg.top) addRays(slot, cfg.rays);
   }
-  
-  const last = (idx >= PACK.list.length-1);
+
+  const last = (idx >= PACK.list.length - 1);
   const btn = $('pack-next');
   btn.textContent = last ? 'Продолжить' : 'Дальше ▶';
   packLater(() => btn.classList.add('show'), withFx ? 900 : 150);
@@ -6676,35 +7006,27 @@ function closeSquadView(){
 function renderSquadViewContent(name, starters, bench, avg){
   const labels = ['ВРТ','ЦЗ','ЦЗ','ЛФ','ПФ'];
 
-  function slotHtml(idx){
-    const pid = starters[idx];
-    const p = pid && PLAYER_MAP[pid];
-    if (!p) {
-      return `<div class="slot" style="cursor:default;opacity:.5">
-        <span class="slot-label">${labels[idx]}</span>
-        <div style="font-size:1.6rem;opacity:.3">—</div>
-      </div>`;
-    }
-    return `<div class="slot filled t-${cardTier(p)}" style="cursor:default">
+function slotHtml(idx){
+  const pid = starters[idx];
+  const p = pid && PLAYER_MAP[pid];
+  if (!p) {
+    return `<div class="slot" style="cursor:default;opacity:.5">
       <span class="slot-label">${labels[idx]}</span>
-      <div class="sp"><span>${p.icon||'⚽'}</span>${photoImg(p.id)}</div>
-      <div class="sn">${shortName(p)}</div>
-      <div class="sr">${p.rating} ${posRu(p.pos)}</div>
+      <div style="font-size:1.6rem;opacity:.3">—</div>
     </div>`;
   }
+  return `<div class="slot has-card" style="cursor:default">
+    <span class="slot-label">${labels[idx]}</span>
+    ${playerCard(p, null, {size:'xs'})}
+  </div>`;
+}
 
-  function benchHtml(idx){
-    const pid = bench[idx];
-    const p = pid && PLAYER_MAP[pid];
-    if (!p) {
-      return `<div class="bench-slot" style="cursor:default;opacity:.5">—</div>`;
-    }
-    return `<div class="bench-slot filled t-${cardTier(p)}" style="cursor:default">
-      <div class="bp"><span>${p.icon||'⚽'}</span>${photoImg(p.id)}</div>
-      <div class="bn">${shortName(p)}</div>
-      <div class="br">${p.rating}</div>
-    </div>`;
-  }
+function benchHtml(idx){
+  const pid = bench[idx];
+  const p = pid && PLAYER_MAP[pid];
+  if (!p) return `<div class="bench-slot" style="cursor:default;opacity:.5">—</div>`;
+  return `<div class="bench-slot has-card" style="cursor:default">${playerCard(p, null, {size:'xs'})}</div>`;
+}
 
   return `
     <div style="text-align:center;margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--line)">
@@ -6732,6 +7054,37 @@ function renderSquadViewContent(name, starters, bench, avg){
 function closeOnBackdrop(id){
   $(id).addEventListener('click',e=>{ if(e.target===e.currentTarget) e.currentTarget.classList.remove('active'); });
 }
+// ============================================================
+// CARD FOIL — наклон + блик за курсором/пальцем
+// ============================================================
+(function setupCardFoil(){
+  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let active = null;
+
+  function reset(c){
+    if (!c) return;
+    c.classList.remove('ef-live');
+    c.style.removeProperty('--rx');
+    c.style.removeProperty('--ry');
+  }
+
+  document.addEventListener('pointermove', e => {
+    const c = e.target && e.target.closest ? e.target.closest('.pcard.ef-card') : null;
+    if (c !== active){ reset(active); active = c; }
+    if (!c || reduce) return;
+    const r = c.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const x = (e.clientX - r.left) / r.width;
+    const y = (e.clientY - r.top) / r.height;
+    c.classList.add('ef-live');
+    c.style.setProperty('--ry', ((x - 0.5) * 14).toFixed(1) + 'deg');
+    c.style.setProperty('--rx', ((0.5 - y) * 14).toFixed(1) + 'deg');
+    c.style.setProperty('--mx', (x * 100).toFixed(0) + '%');
+    c.style.setProperty('--my', (y * 100).toFixed(0) + '%');
+  }, { passive: true });
+
+  document.addEventListener('pointerleave', () => { reset(active); active = null; }, { passive: true });
+})();
 function setupModals(){
   $('stage-close').onclick=()=>{ sfxClick(); $('stage-modal').classList.remove('active'); };
   $('stage-cancel').onclick=()=>{ sfxClick(); $('stage-modal').classList.remove('active'); };
