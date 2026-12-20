@@ -72,10 +72,11 @@
 }
 
 /* --- XS: скрываем нечитаемое, сохраняем структуру --- */
-.pcard.ef-card.ef-card--xs .ef-team,
 .pcard.ef-card.ef-card--xs .ef-stats,
 .pcard.ef-card.ef-card--xs .ef-info,
 .pcard.ef-card.ef-card--xs .ef-copies { display: none; }
+/* команда остаётся видимой даже на xs — увеличиваем шрифт, чтобы читалось */
+.pcard.ef-card--xs .ef-team { font-size: 1.3em; }
 .pcard.ef-card.ef-card--xs .ef-left { bottom: 2.2em; padding-top: .4em; padding-left: .55em; }
 .pcard.ef-card.ef-card--xs .ef-rating { font-size: 4em; }
 .pcard.ef-card.ef-card--xs .ef-pos { font-size: 1.4em; margin-top: .15em; }
@@ -2086,32 +2087,37 @@ body{
 }
 .rev-rating.newyear{color:#fff;text-shadow:0 0 50px rgba(255,255,255,.9);}
 /* ============ PLAYSTYLE ICONS on EF-CARD ============ */
+/* ============ PLAYSTYLE ICONS on EF-CARD ============ */
 .ef-styles{
-  display:flex;
-  flex-wrap:wrap;
-  gap:.25em;
-  margin-top:.5em;
-  align-self:flex-start;
+  position: absolute;
+  top: .3em;               /* от верха рамки фото */
+  right: .3em;             /* от правого края рамки фото */
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  gap: .2em;
+  pointer-events: none;
 }
 .ef-styles .ef-style{
-  width:1.4em; height:1.4em;
-  border-radius:50%;
-  background:rgba(0,0,0,.72);
-  border:1px solid var(--accent, #ffd166);
-  display:grid; place-items:center;
-  overflow:hidden;
-  padding:.15em;
-  box-shadow:0 0 .35em rgba(0,0,0,.6);
-  flex-shrink:0;
+  width: 1.9em;            /* было 1.4em — стало крупнее */
+  height: 1.9em;
+  border-radius: 50%;
+  background: rgba(0,0,0,.78);
+  border: 1.5px solid var(--accent, #ffd166);
+  display: grid; place-items: center;
+  overflow: hidden;
+  padding: .2em;
+  box-shadow:
+    0 0 .4em rgba(0,0,0,.6),
+    0 0 .9em var(--tier-glow, transparent);
+  flex-shrink: 0;
 }
-.ef-styles .ef-style.silver{ border-color:#c0c0c0; }
-.ef-styles .ef-style img{
-  width:100%; height:100%; object-fit:contain; display:block;
-}
-.ef-styles .ef-style span{
-  font-size:.65em; line-height:1; color:var(--accent, #ffd166);
-}
-.pcard.ef-card--xs .ef-styles{ display:none; }
+.ef-styles .ef-style.silver{ border-color: #c0c0c0; }
+.ef-styles .ef-style img{ width: 100%; height: 100%; object-fit: contain; display: block; }
+.ef-styles .ef-style span{ font-size: .8em; line-height: 1; color: var(--accent, #ffd166); }
+
+/* xs: как и раньше — не показываем иконки */
+.pcard.ef-card--xs .ef-styles{ display: none; }
 </style>
 </head>
 <body>
@@ -6127,7 +6133,6 @@ const photoHTML = photoUrl
       <div class="ef-rating">${displayRating}</div>
       <div class="ef-pos">${posShort}</div>
       <div class="ef-team">${logoUrl?`<img src="${logoUrl}" alt="" onerror="this.style.display='none'">`:''}<span>${teamShort}</span></div>
-      ${stylesHTML}
       <ul class="ef-stats">${statsHTML}</ul>
     </div>
         <div class="ef-plate"><span style="font-size:${nameFs}em">${p.name}</span></div>
