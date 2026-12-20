@@ -1872,8 +1872,19 @@ body{
 }
 .ef-team{
   margin-top:.45em; font-size:.7em; font-weight:800; letter-spacing:.08em;
-  text-transform:uppercase; opacity:.75; align-self:flex-start;
-  max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  text-transform:uppercase; opacity:.8;
+  align-self:flex-start;
+  display:flex; align-items:center; gap:.35em;
+  max-width:100%; overflow:hidden;
+}
+.ef-team img{
+  width:1.3em; height:1.3em;
+  object-fit:contain; flex-shrink:0;
+  filter:drop-shadow(0 0 .15em rgba(0,0,0,.6));
+}
+.ef-team span{
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  min-width:0; flex:1 1 auto;
 }
 .ef-stats{
   list-style:none; padding:0; margin-top:auto;
@@ -1915,10 +1926,12 @@ body{
 }
 .ef-plate span{
   transform:skewX(12deg);
-  font-size:1.05em; font-weight:900; font-style:italic;
+
+  font-weight:900; font-style:italic;
   text-transform:uppercase; letter-spacing:.05em;
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
   max-width:100%;
+  line-height:1;
 }
 
 /* ---------- ТЕГ РЕДКОСТИ ---------- */
@@ -6046,6 +6059,17 @@ const photoHTML = photoUrl
   const teamShort = p.team === 'PRO' ? 'PRO' : String(p.team || '').toUpperCase();
   const displayRating = opts.ratingOverride != null ? opts.ratingOverride : p.rating;
 
+
+  const logoUrl = logoOf(p.team);
+
+
+  const nLen = (p.name || '').length;
+  const nameFs =
+    nLen >= 22 ? 0.75 :
+    nLen >= 19 ? 0.82 :
+    nLen >= 16 ? 0.88 :
+    nLen >= 13 ? 0.95 :
+    nLen >= 10 ? 1.02 : 1.10;
   return `<div class="pcard ef-card${sizeClass} ${tier} ${shineClass}" data-pid="${p.id}" style="${styleVars}">
     <div class="ef-frame ef-cut"></div>
     <div class="ef-art ef-cut">${fxClass ? `<div class="ef-fx ${fxClass}"></div>` : ''}</div>
@@ -6053,10 +6077,10 @@ const photoHTML = photoUrl
     <div class="ef-left">
       <div class="ef-rating">${displayRating}</div>
       <div class="ef-pos">${posShort}</div>
-      <div class="ef-team">${teamShort}</div>
+          <div class="ef-team">${logoUrl?`<img src="${logoUrl}" alt="" onerror="this.style.display='none'">`:''}<span>${teamShort}</span></div>
       <ul class="ef-stats">${statsHTML}</ul>
     </div>
-    <div class="ef-plate"><span>${p.name}</span></div>
+        <div class="ef-plate"><span style="font-size:${nameFs}em">${p.name}</span></div>
     <div class="ef-tag"><span>${V.label}</span></div>
     <div class="ef-foil ef-cut"></div>
     ${infoBtn}${copies}${badgeHTML}
