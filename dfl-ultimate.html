@@ -2830,6 +2830,9 @@ function onSale(p){ return buyCost(p)>0; }
 // ============================================================
 // ATTRS — захардкожены в players-data.js
 // ============================================================
+
+function attrClass(v){ return v >= 75 ? 'high' : v >= 55 ? 'mid' : 'low'; }
+
 function defaultAttrs(p){
   const r = p.rating;
   if (p.pos === 'GK'){
@@ -2841,11 +2844,10 @@ function defaultAttrs(p){
     MF:  { fin: -2, sho: 0, pas: 8, dri: 6, def: 2, phy: -2, spd: 2 },
     DF:  { fin: -10, sho: -6, pas: 2, dri: -4, def: 10, phy: 8, spd: -2 }
   }[p.pos] || {};
-  const m = (k) => Math.max(1, r + (mod[k] || 0)); // без верхнего капа
+  const m = (k) => Math.max(1, r + (mod[k] || 0));
   return { fin: m('fin'), sho: m('sho'), pas: m('pas'), dri: m('dri'),
            def: m('def'), phy: m('phy'), spd: m('spd') };
 }
-
 ALL_PLAYERS.forEach(p => {
   const d = window.PLAYER_DATA && window.PLAYER_DATA[p.id];
   p.attrs = d ? { ...d } : defaultAttrs(p);
@@ -4129,6 +4131,17 @@ $('stage-roster').innerHTML = renderOpponentSquad(stage);
     });
   });
   $('stage-modal').classList.add('active');
+}
+function getMyAvg(){
+  const s = STATE.starters.filter(Boolean).map(pid => PLAYER_MAP[pid]).filter(Boolean);
+  if (!s.length) return 0;
+  return Math.round(s.reduce((a,p) => a + p.rating, 0) / s.length);
+}
+function getOppAvg(stage){
+  const b = STAGE_BONUS[stage.difficulty] || STAGE_BONUS.medium;
+  const ps = (stage.players || []).map(pid => PLAYER_MAP[pid]).filter(Boolean);
+  if (!ps.length) return 70;
+  return Math.round(ps.reduce((a,p) => a + Math.max(50, Math.min(120, p.rating + b.ratingShift)), 0) / ps.length);
 }
 function renderOpponentSquad(stage){
   const bonus = STAGE_BONUS[stage.difficulty] || STAGE_BONUS.medium;
