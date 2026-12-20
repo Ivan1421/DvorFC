@@ -2806,6 +2806,7 @@ function personOf(pid){
   if (!pid) return null;
   const b = baseId(pid);
   if (ORIGINS_PERSON[b]) return ORIGINS_PERSON[b];
+  if (NEWYEAR_PERSON[b]) return NEWYEAR_PERSON[b];
   return GOLD_BASE[b] || b;
 }
 ALL_PLAYERS.forEach(p=>{
@@ -3021,6 +3022,31 @@ function migrate(s){
     s.nyCellsOpened = Array.isArray(s.nyCellsOpened) ? s.nyCellsOpened : [];
   s.nyLastOpenDay = s.nyLastOpenDay || '';
   s.nyZaharovObtained = !!s.nyZaharovObtained;
+
+
+  if (Array.isArray(s.starters)) {
+    const seenP = new Set();
+    s.starters = s.starters.map(pid => {
+      if (!pid) return null;
+      const pr = personOf(pid);
+      if (seenP.has(pr)) return null;
+      seenP.add(pr);
+      return pid;
+    });
+  }
+
+  if (Array.isArray(s.bench)) {
+    const seenP = new Set();
+    (s.starters || []).forEach(pid => { if (pid) seenP.add(personOf(pid)); });
+    s.bench = s.bench.map(pid => {
+      if (!pid) return null;
+      const pr = personOf(pid);
+      if (seenP.has(pr)) return null;
+      seenP.add(pr);
+      return pid;
+    });
+  }
+
   if(s.ver!==SAVE_VERSION){ s.campaignProgress=0; s.campaignResults={}; s.ver=SAVE_VERSION; }
   return s;
 }
@@ -4230,8 +4256,9 @@ function renderOpponentSquad(stage){
 // ============================================================
 function startMatch(){
   const stage=CURRENT_STAGE; if(!stage)return;
+  autoFillStarters();
   const valid=STATE.starters.filter(Boolean);
-  if(valid.length<5){ toast('Заполните все 5 позиций!','error'); return; }
+  if(valid.length<5){ toast('Не хватает игроков для автозаполнения состава!','error'); return; }
   if(!STATE.starters[0]||PLAYER_MAP[STATE.starters[0]].pos!=='GK'){ toast('На ВРТ должен быть вратарь!','error'); return; }
   if(STATE.starters.slice(1).some(pid=>PLAYER_MAP[pid]&&PLAYER_MAP[pid].pos==='GK')){ toast('Вратарь может стоять только в воротах!','error'); return; }
 
@@ -5937,7 +5964,66 @@ function setupSquad(){
     sfxClick(); PICK_SLOT={type:'bench',idx:parseInt(slot.dataset.benchSlot)}; openPickModal();
   });
 }
+// ============================================================
+// AUTO-FILL STARTERS — автозаполнение пустых слотов лучшими по OVR
+// ============================================================
+function autoFillStarters(){
+  if (!STATE || !Array.isArray(STATE.starters)) return;
+  let changed = false;
+
+  while (STATE.starters.length < 5) STATE.starters.push(null);
+  if (STATE.starters.length > 5) STATE.starters.length = 5;
+
+  // 1) Очистить неверные позиции (не-GK на ВРТ, GK на полевых)
+  const slot0 = STATE.starters[0];
+  if (slot0 && (!PLAYER_MAP[slot0] || PLAYER_MAP[slot0].pos !== 'GK')){
+    STATE.starters[0] = null; changed = true;
+  }
+  for (let i = 1; i < 5; i++){
+    const pid = STATE.starters[i];
+    if (pid && (!PLAYER_MAP[pid] || PLAYER_MAP[pid].pos === 'GK')){
+      STATE.starters[i] = null; changed = true;
+    }
+  }
+
+  // 2) Собрать занятых person
+  const used = new Set();
+  STATE.starters.forEach(pid => { if (pid && PLAYER_MAP[pid]) used.add(personOf(pid)); });
+
+  // 3) Заполнить ВРТ (slot 0) лучшим GK
+  if (!STATE.starters[0]){
+    const gk = STATE.owned
+      .map(pid => PLAYER_MAP[pid])
+      .filter(p => p && p.pos === 'GK' && !used.has(personOf(p.id)))
+      .sort((a,b) => b.rating - a.rating)[0];
+    if (gk){ STATE.starters[0] = gk.id; used.add(personOf(gk.id)); changed = true; }
+  }
+
+  // 4) Заполнить полевые (1..4) лучшими не-GK по OVR
+  for (let i = 1; i < 5; i++){
+    if (STATE.starters[i]) continue;
+    const cand = STATE.owned
+      .map(pid => PLAYER_MAP[pid])
+      .filter(p => p && p.pos !== 'GK' && !used.has(personOf(p.id)))
+      .sort((a,b) => b.rating - a.rating)[0];
+    if (!cand) break;
+    STATE.starters[i] = cand.id;
+    used.add(personOf(cand.id));
+    changed = true;
+  }
+
+  // 5) Убрать из bench тех, кто уже в старте (не оставляем дубли)
+  if (Array.isArray(STATE.bench)){
+    STATE.bench = STATE.bench.map(pid => {
+      if (!pid || !PLAYER_MAP[pid]) return null;
+      return used.has(personOf(pid)) ? null : pid;
+    });
+  }
+
+  if (changed) saveState();
+}
 function renderSquad(){
+  autoFillStarters();
   updateSquadOvr();
   document.querySelectorAll('#pitch .slot').forEach(el=>{
     const idx = parseInt(el.dataset.slot);
