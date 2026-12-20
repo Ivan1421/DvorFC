@@ -2058,6 +2058,7 @@ body{
   left:32%; right:1.4em; top:1.8em; bottom:4em;
   border-radius:1em;
 }
+.rev-rating.newyear{color:#fff;text-shadow:0 0 50px rgba(255,255,255,.9);}
 </style>
 </head>
 <body>
@@ -5876,7 +5877,7 @@ function renderSquad(){
       const p = PLAYER_MAP[pid];
       el.classList.add('filled','has-card');
       el.innerHTML = `<span class="slot-label">${labelText}</span>` +
-                     playerCard(p, null, {size:'xs'});
+                     playerCard(p, null, {});
     } else {
       el.innerHTML = `<span class="slot-label">${labelText}</span><div style="font-size:1.6rem">+</div>`;
     }
@@ -5887,7 +5888,7 @@ function renderSquad(){
     const pid = STATE.bench[i];
     if (pid && PLAYER_MAP[pid]){
       const p = PLAYER_MAP[pid];
-      h += `<div class="bench-slot has-card" data-bench-slot="${i}">${playerCard(p, null, {size:'xs'})}</div>`;
+      h += `<div class="bench-slot has-card" data-bench-slot="${i}">${playerCard(p, null, {})}</div>`;
     } else {
       h += `<div class="bench-slot" data-bench-slot="${i}">+</div>`;
     }
@@ -6512,56 +6513,40 @@ function openPack(packId){
 const POS_LABELS={GK:{label:'ВРАТАРЬ',icon:'🧤'},DF:{label:'ЗАЩИТНИК',icon:'🛡️'},MF:{label:'ПОЛУЗАЩИТНИК',icon:'🎯'},FW:{label:'НАПАДАЮЩИЙ',icon:'⚽'}};
 function ratingColor(p){
   if(baseId(p.id)==='ostap')return'meme';
+  if(String(p.id).startsWith('ny_'))return'newyear';
   const t=rarityOf(p);
   if(t==='pro')return'pro';
   return t==='icon'?'icon':t==='legend'?'gold':t==='epic'?'purple':t==='rare'?'silver':'bronze';
 }
 function fxCfg(p){
   if (p.pro) {
-    return {
-      tier:'pro', top:true, epic:false, meme:false,
+    return { tier:'pro', top:true, epic:false, meme:false,
       colors:['#ff2d95','#fff','#ff5cf4','#ffb703'],
-      main:'#ff2d95',
-      rays:'rgba(255,45,149,.6)'
-    };
+      main:'#ff2d95', rays:'rgba(255,45,149,.6)' };
   }
-function fxCfg(p){
-  if (p.pro) {
-    return {
-      tier:'pro', top:true, epic:false, meme:false,
-      colors:['#ff2d95','#fff','#ff5cf4','#ffb703'],
-      main:'#ff2d95',
-      rays:'rgba(255,45,149,.6)'
-    };
-  }
-  // Новогодние карточки — белые светящиеся, без анимаций
   if (String(p.id).startsWith('ny_')) {
-    return {
-      tier:'newyear', top:false, epic:false, meme:false,
+    return { tier:'newyear', top:false, epic:false, meme:false,
       colors:['#ffffff','#e0f2ff','#ffffff'],
-      main:'#ffffff',
-      rays:'rgba(255,255,255,.5)'
-    };
+      main:'#ffffff', rays:'rgba(255,255,255,.5)' };
   }
   if (p.goldEvent) {
-    return {
-      tier: 'gold', top: true, epic: false, meme: false,
-      colors: ['#ffd700','#fff','#f59e0b'],
-      main: '#ffd700',
-      rays: 'rgba(255,215,0,.6)'
-    };
+    return { tier:'gold', top:true, epic:false, meme:false,
+      colors:['#ffd700','#fff','#f59e0b'],
+      main:'#ffd700', rays:'rgba(255,215,0,.6)' };
   }
-  const meme=baseId(p.id)==='ostap'; const t=rarityOf(p);
-  return {tier:t,meme,top:(t==='legend'||t==='icon'||meme),epic:(t==='epic'),
-    colors:meme?['#ff2b4a','#fff','#ffb703']:t==='icon'?['#00e5ff','#a855f7','#ff5cf4','#fff']:t==='legend'?['#ffd166','#f59e0b','#fff']:['#c084fc','#a855f7','#fff'],
-    main:meme?'#ff2b4a':t==='icon'?'#00e5ff':t==='legend'?'#ffd166':'#a855f7',
-    rays:meme?'rgba(255,43,74,.45)':t==='icon'?'rgba(0,229,255,.45)':'rgba(255,209,102,.45)'};
-}
-  const meme=baseId(p.id)==='ostap'; const t=rarityOf(p);
-  return {tier:t,meme,top:(t==='legend'||t==='icon'||meme),epic:(t==='epic'),
-    colors:meme?['#ff2b4a','#fff','#ffb703']:t==='icon'?['#00e5ff','#a855f7','#ff5cf4','#fff']:t==='legend'?['#ffd166','#f59e0b','#fff']:['#c084fc','#a855f7','#fff'],
-    main:meme?'#ff2b4a':t==='icon'?'#00e5ff':t==='legend'?'#ffd166':'#a855f7',
-    rays:meme?'rgba(255,43,74,.45)':t==='icon'?'rgba(0,229,255,.45)':'rgba(255,209,102,.45)'};
+  const meme = baseId(p.id) === 'ostap';
+  const t = rarityOf(p);
+  return {
+    tier:t, meme,
+    top:(t==='legend'||t==='icon'||meme),
+    epic:(t==='epic'),
+    colors: meme ? ['#ff2b4a','#fff','#ffb703']
+      : t==='icon' ? ['#00e5ff','#a855f7','#ff5cf4','#fff']
+      : t==='legend' ? ['#ffd166','#f59e0b','#fff']
+      : ['#c084fc','#a855f7','#fff'],
+    main: meme?'#ff2b4a':t==='icon'?'#00e5ff':t==='legend'?'#ffd166':'#a855f7',
+    rays: meme?'rgba(255,43,74,.45)':t==='icon'?'rgba(0,229,255,.45)':'rgba(255,209,102,.45)'
+  };
 }
 function vib(pattern){ try{ if(navigator.vibrate) navigator.vibrate(pattern); }catch(e){} }
 function flash(){ const el=$('screen-flash'); el.classList.remove('fire','fire-long'); void el.offsetWidth; el.classList.add('fire'); setTimeout(()=>el.classList.remove('fire'),650); }
@@ -7190,7 +7175,14 @@ function closeOnBackdrop(id){
 function setupModals(){
   $('stage-close').onclick=()=>{ sfxClick(); $('stage-modal').classList.remove('active'); };
   $('stage-cancel').onclick=()=>{ sfxClick(); $('stage-modal').classList.remove('active'); };
-  $('stage-play').onclick=()=>{ sfxClick(); startMatch(); };
+ document.addEventListener('click', (e)=>{
+  const btn = e.target.closest('#stage-play');
+  if (!btn || btn.disabled) return;
+  e.preventDefault();
+  e.stopPropagation();
+  sfxClick();
+  startMatch();
+}, true);
   closeOnBackdrop('stage-modal');
   closeOnBackdrop('player-detail');
   closeOnBackdrop('confirm-modal');
