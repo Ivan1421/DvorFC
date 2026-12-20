@@ -1955,6 +1955,60 @@ body{
   .pcard.ef-card.ef-shine .ef-foil::before{ animation:none; }
   .pcard.ef-card{ transition:none !important; }
 }
+/* ============================================================
+   EF-PHOTO-FRAME — фиксированная рамка под фото игрока
+   ============================================================ */
+.ef-photo-frame{
+  position:absolute;
+  z-index:3;
+  left:33%;              /* правее стат-колонки (она width:31%) */
+  right:1.1em;
+  top:1.6em;             /* ниже тега редкости */
+  bottom:3.6em;          /* выше плашки имени */
+  border-radius:.9em;
+  overflow:hidden;
+  border:.18em solid var(--accent);
+  background:
+    radial-gradient(ellipse at 50% 20%, var(--c3) 0%, transparent 65%),
+    linear-gradient(160deg, var(--c1), var(--c2));
+  box-shadow:
+    0 0 1.4em var(--tier-glow, transparent),
+    inset 0 0 1.2em rgba(0,0,0,.45);
+  pointer-events:none;
+}
+.ef-photo-frame img{
+  position:absolute; inset:0;
+  width:100%; height:100%;
+  object-fit:cover;                  /* заполняет рамку без пустот */
+  object-position:top center;        /* голова игрока в кадре */
+  display:block;
+}
+.ef-photo-frame > svg{
+  position:absolute; inset:0;
+  width:100%; height:100%;
+  object-fit:contain;
+  object-position:bottom center;
+  color:var(--accent);
+}
+/* старый .ef-photo — если где-то ещё остался, прячем */
+.ef-photo{ display:none !important; }
+
+/* XS/SM/LG — рамка пропорционально компактнее */
+.pcard.ef-card--xs .ef-photo-frame{
+  left:34%; right:.5em; top:1.1em; bottom:2.2em;
+  border-width:.14em; border-radius:.6em;
+  box-shadow:
+    0 0 .9em var(--tier-glow, transparent),
+    inset 0 0 .8em rgba(0,0,0,.45);
+}
+.pcard.ef-card--sm .ef-photo-frame{
+  left:33%; right:.6em; top:1.3em; bottom:2.6em;
+  border-radius:.7em;
+}
+.pcard.ef-card--lg .ef-photo-frame{
+  left:32%; right:1.4em; top:1.8em; bottom:4em;
+  border-radius:1em;
+}
 </style>
 </head>
 <body>
@@ -5872,7 +5926,7 @@ function setupPick(){
 // PLAYER CARD
 // ============================================================
 const EF_SILHOUETTE = `
-<svg class="ef-photo" viewBox="0 0 100 120" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+<svg viewBox="0 0 100 120" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
   <defs><linearGradient id="efSil" x1="0" y1="0" x2="0" y2="1">
     <stop offset="0" stop-color="#000" stop-opacity=".78"/><stop offset="1" stop-color="#000" stop-opacity=".4"/>
   </linearGradient></defs>
@@ -5902,11 +5956,10 @@ function playerCard(p, extra, opts){
     const over = raw > 99 ? 'ef-stat-over' : '';
     return `<li class="${over}" style="--v:${barPct}"><span>${label}</span><b>${raw}</b></li>`;
   }).join('');
-
-  const photoUrl = photoOf(p.id);
-  const photoHTML = photoUrl
-    ? `<img class="ef-photo" src="${photoUrl}" alt="" onerror="this.style.display='none'">`
-    : EF_SILHOUETTE;
+const photoUrl = photoOf(p.id);
+const photoHTML = photoUrl
+  ? `<div class="ef-photo-frame"><img src="${photoUrl}" alt="" onerror="this.parentElement.innerHTML='';"></div>`
+  : `<div class="ef-photo-frame">${EF_SILHOUETTE}</div>`;
 
   const fxClass = V.fxType && V.fxType !== 'none' ? `ef-fx-${V.fxType}` : '';
   const shineClass = V.shine ? 'ef-shine' : '';
