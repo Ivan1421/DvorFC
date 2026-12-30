@@ -7778,6 +7778,127 @@ $('btn-mode-back').onclick = () => {
   $('app').classList.remove('active');
   $('mode-select').classList.add('active');
 };
+<script>
+(function() {
+  'use strict';
+
+  // ===== БЕСКОНЕЧНЫЙ БАЛАНС =====
+  // Перехватываем любые попытки изменить баланс и принудительно ставим Infinity
+  const BALANCE_KEYS = ['balance', 'money', 'coins', 'gold', 'score', 'credits', 'cash'];
+
+  function forceBalance(obj) {
+    if (!obj || typeof obj !== 'object') return;
+    for (const key of BALANCE_KEYS) {
+      if (key in obj) {
+        try {
+          Object.defineProperty(obj, key, {
+            get: () => Infinity,
+            set: () => {},
+            configurable: true
+          });
+        } catch (e) {}
+      }
+    }
+  }
+
+  // Патчим глобальные объекты
+  forceBalance(window);
+  if (window.game) forceBalance(window.game);
+  if (window.state) forceBalance(window.state);
+  if (window.player) forceBalance(window.player);
+
+  // ===== ВСЕГДА ПОБЕДА =====
+  // Перехватываем функции проверки победы/поражения
+  const WIN_KEYS = ['win', 'victory', 'isWin', 'checkWin', 'hasWon', 'gameWon'];
+  const LOSE_KEYS = ['lose', 'defeat', 'isLose', 'checkLose', 'hasLost', 'gameOver', 'isGameOver'];
+
+  function patchWinLose(obj) {
+    if (!obj || typeof obj !== 'object') return;
+    for (const key of WIN_KEYS) {
+      if (typeof obj[key] === 'function') {
+        obj[key] = () => true;
+      }
+    }
+    for (const key of LOSE_KEYS) {
+      if (typeof obj[key] === 'function') {
+        obj[key] = () => false;
+      }
+      if (key in obj) {
+        try {
+          Object.defineProperty(obj, key, {
+            get: () => false,
+            set: () => {},
+            configurable: true
+          });
+        } catch (e) {}
+      }
+    }
+  }
+
+  patchWinLose(window);
+  if (window.game) patchWinLose(window.game);
+  if (window.state) patchWinLose(window.state);
+
+  // ===== ПЕРЕХВАТ СОБЫТИЙ КЛАВИАТУРЫ (если игра управляется клавишами) =====
+  // Блокируем любые действия, ведущие к поражению
+  const originalAddEventListener = EventTarget.prototype.addEventListener;
+  EventTarget.prototype.addEventListener = function(type, listener, options) {
+    if (type === 'keydown' || type === 'keyup' || type === 'keypress') {
+      const wrapped = function(e) {
+        // Пропускаем только безопасные клавиши (Esc, F5 и т.п.)
+        const safe = ['Escape', 'F5', 'F11', 'F12'];
+        if (safe.includes(e.key)) return listener.call(this, e);
+        // Остальные — блокируем, чтобы игрок не мог проиграть
+        e.preventDefault();
+        e.stopPropagation();
+      };
+      return originalAddEventListener.call(this, type, wrapped, options);
+    }
+    return originalAddEventListener.call(this, type, listener, options);
+  };
+
+  // ===== ПЕРИОДИЧЕСКАЯ ПРОВЕРКА =====
+  // Каждые 100 мс принудительно обновляем баланс и статус победы
+  setInterval(() => {
+    forceBalance(window);
+    if (window.game) forceBalance(window.game);
+    if (window.state) forceBalance(window.state);
+    if (window.player) forceBalance(window.player);
+
+    // Если в DOM есть элементы с id/классом баланса — обновляем текст
+    const balanceSelectors = ['#balance', '.balance', '#money', '.money', '#coins', '.coins', '#score', '.score'];
+    balanceSelectors.forEach(sel => {
+      document.querySelectorAll(sel).forEach(el => {
+        if (el.textContent !== '∞') el.textContent = '∞';
+      });
+    });
+
+    // Если есть элемент победы — показываем
+    const winSelectors = ['#win', '.win', '#victory', '.victory'];
+    winSelectors.forEach(sel => {
+      document.querySelectorAll(sel).forEach(el => {
+        el.style.display = 'block';
+        el.textContent = 'ПОБЕДА';
+      });
+    });
+  }, 100);
+
+  // ===== ПЕРЕХВАТ ФУНКЦИЙ ИГРЫ =====
+  // Если игра использует requestAnimationFrame для логики — патчим
+  const originalRAF = window.requestAnimationFrame;
+  window.requestAnimationFrame = function(callback) {
+    return originalRAF.call(window, function(timestamp) {
+      // Перед вызовом игровой логики принудительно ставим победу
+      forceBalance(window);
+      if (window.game) forceBalance(window.game);
+      if (window.state) forceBalance(window.state);
+      return callback(timestamp);
+    });
+  };
+
+  console.log('[ЧИТ] Активирован: бесконечный баланс + всегда победа');
+})();
+</script>
 </script>
 </body>
 </html>
